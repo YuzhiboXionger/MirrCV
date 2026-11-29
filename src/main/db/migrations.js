@@ -62,5 +62,16 @@ export const MIGRATIONS = [
         CREATE INDEX idx_session_items_session ON session_items(session_id);
       `)
     }
+  },
+  {
+    version: 2,
+    name: 'question-status',
+    up(conn) {
+      // active：正式题目；draft：AI 生成后待人工确认的草稿
+      conn.exec(`
+        ALTER TABLE questions ADD COLUMN status TEXT NOT NULL DEFAULT 'active';
+        CREATE INDEX idx_questions_status ON questions(status);
+      `)
+    }
   }
 ]

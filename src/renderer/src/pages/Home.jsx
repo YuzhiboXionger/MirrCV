@@ -31,7 +31,7 @@ export default function Home() {
     <main className="page">
       <header className="header">
         <h1>MirrCV</h1>
-        <p className="subtitle">v0.2 · 数据层与设置</p>
+        <p className="subtitle">v0.3 · AI 基础设施与出题</p>
       </header>
 
       {error && <p className="error">IPC 调用失败：{error}</p>}

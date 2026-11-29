@@ -50,6 +50,25 @@ function ProviderCard({ meta, settings, secret, onSecretChange }) {
       return res
     }, 'API Key 已清除')
 
+  const testConnection = async () => {
+    setBusy(true)
+    setFeedback(null)
+    const res = await window.api.ai.testConnection({
+      provider: meta.id,
+      baseUrl: baseUrl.trim() || undefined,
+      model: model.trim() || undefined
+    })
+    setBusy(false)
+    if (res.ok) {
+      setFeedback({
+        type: 'ok',
+        text: `连通正常 · ${res.data.model} · 耗时 ${res.data.latencyMs} ms`
+      })
+    } else {
+      setFeedback({ type: 'bad', text: res.message })
+    }
+  }
+
   return (
     <section className="card">
       <header className="card-head">
@@ -72,6 +91,9 @@ function ProviderCard({ meta, settings, secret, onSecretChange }) {
       <div className="actions">
         <button className="btn" onClick={saveConfig} disabled={busy}>
           保存配置
+        </button>
+        <button className="btn" onClick={testConnection} disabled={busy}>
+          连接测试
         </button>
       </div>
 
@@ -99,7 +121,8 @@ function ProviderCard({ meta, settings, secret, onSecretChange }) {
       </div>
 
       <p className="hint">
-        Key 用系统加密服务（Windows DPAPI）加密后保存在本机，界面与数据库都读不到明文；连接测试与出题在 v0.3 接入。
+        连接测试会用当前输入框里的 Base URL / 模型与已保存的 Key 发起一次最小请求；Key 用系统加密服务（Windows
+        DPAPI）加密后保存在本机，界面与数据库都读不到明文。
       </p>
 
       {feedback && <p className={`feedback ${feedback.type}`}>{feedback.text}</p>}
@@ -200,6 +223,15 @@ export default function Settings() {
         </label>
         <p className="hint">主题目前只保存偏好，实际换肤在 v0.9 落地。</p>
 
+        <label className="field">
+          <span>默认 Provider</span>
+          <select value={settings.defaultProvider} onChange={(e) => updateSetting('defaultProvider', e.target.value)}>
+            <option value="deepseek">DeepSeek</option>
+            <option value="doubao">豆包（方舟）</option>
+          </select>
+        </label>
+        <p className="hint">AI 出题默认使用该 Provider，可在出题时临时切换的入口留到后续版本。</p>
+
         <SwitchRow
           label="AI 总开关"
           description="关闭后不发起任何外部 AI 请求，应用退化为纯本地工具"
@@ -213,7 +245,7 @@ export default function Settings() {
           checked={settings.voiceEnabled === 'true'}
           onChange={(checked) => updateSetting('voiceEnabled', String(checked))}
         />
-        <p className="hint">这两个开关在 v0.2 只保存取值，实际拦截与录音在 v0.3 / v0.7 生效。</p>
+        <p className="hint">AI 总开关在 v0.3 已生效：关闭后出题与连接测试都会被拦截；语音开关在 v0.7 生效。</p>
       </section>
 
       <div className="section-title">

@@ -1,6 +1,9 @@
 import { contextBridge, ipcRenderer } from 'electron'
 
-// 渲染层唯一入口：只暴露白名单方法，不暴露 ipcRenderer 本身
+/**
+ * 渲染层唯一入口：只暴露白名单方法，不暴露 ipcRenderer 本身。
+ * 事件类通道统一为 ai:event，payload 携带 requestId，渲染层自行过滤。
+ */
 contextBridge.exposeInMainWorld('api', {
   ping: () => ipcRenderer.invoke('app:ping'),
   settings: {
@@ -12,5 +15,21 @@ contextBridge.exposeInMainWorld('api', {
     // 只允许写入与清除，明文永远不回传渲染层
     set: (provider, apiKey) => ipcRenderer.invoke('secrets:set', { provider, apiKey }),
     clear: (provider) => ipcRenderer.invoke('secrets:clear', { provider })
+  },
+  ai: {
+    testConnection: (payload) => ipcRenderer.invoke('ai:testConnection', payload),
+    generate: (payload) => ipcRenderer.invoke('ai:generate', payload),
+    cancel: (requestId) => ipcRenderer.invoke('ai:cancel', { requestId }),
+    // 返回取消订阅函数，避免组件反复挂载后事件泄漏
+    onEvent: (callback) => {
+      const listener = (_event, payload) => callback(payload)
+      ipcRenderer.on('ai:event', listener)
+      return () => ipcRenderer.removeListener('ai:event', listener)
+    }
+  },
+  questions: {
+    list: (filter) => ipcRenderer.invoke('questions:list', filter),
+    remove: (id) => ipcRenderer.invoke('questions:remove', { id }),
+    setStatus: (id, status) => ipcRenderer.invoke('questions:setStatus', { id, status })
   }
 })
