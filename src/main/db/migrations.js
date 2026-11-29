@@ -1,0 +1,66 @@
+/**
+ * 数据库迁移脚本清单。
+ * 规则：只追加、不修改已发布的迁移；每个版本号只跑一次，由 migrations 表记录。
+ */
+
+export const MIGRATIONS = [
+  {
+    version: 1,
+    name: 'init-core-tables',
+    up(conn) {
+      conn.exec(`
+        CREATE TABLE questions (
+          id               INTEGER PRIMARY KEY AUTOINCREMENT,
+          type             TEXT NOT NULL,
+          title            TEXT NOT NULL,
+          content          TEXT NOT NULL,
+          reference_answer TEXT,
+          followups        TEXT,
+          tags             TEXT,
+          difficulty       INTEGER NOT NULL DEFAULT 2,
+          source           TEXT DEFAULT 'builtin',
+          favorite         INTEGER NOT NULL DEFAULT 0,
+          created_at       TEXT NOT NULL,
+          updated_at       TEXT NOT NULL
+        );
+
+        CREATE TABLE sessions (
+          id            INTEGER PRIMARY KEY AUTOINCREMENT,
+          title         TEXT NOT NULL,
+          config        TEXT,
+          timer_enabled INTEGER NOT NULL DEFAULT 0,
+          status        TEXT NOT NULL DEFAULT 'in_progress',
+          started_at    TEXT NOT NULL,
+          finished_at   TEXT,
+          total_score   REAL,
+          summary       TEXT
+        );
+
+        CREATE TABLE session_items (
+          id                INTEGER PRIMARY KEY AUTOINCREMENT,
+          session_id        INTEGER NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+          question_id       INTEGER REFERENCES questions(id) ON DELETE SET NULL,
+          order_index       INTEGER NOT NULL,
+          question_snapshot TEXT NOT NULL,
+          answer_text       TEXT,
+          answer_mode       TEXT DEFAULT 'keyboard',
+          duration_sec      INTEGER DEFAULT 0,
+          self_score        INTEGER,
+          self_note         TEXT,
+          ai_score          REAL,
+          ai_detail         TEXT,
+          ai_model          TEXT,
+          created_at        TEXT NOT NULL
+        );
+
+        CREATE TABLE settings (
+          key   TEXT PRIMARY KEY,
+          value TEXT NOT NULL
+        );
+
+        CREATE INDEX idx_questions_type ON questions(type);
+        CREATE INDEX idx_session_items_session ON session_items(session_id);
+      `)
+    }
+  }
+]

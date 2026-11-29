@@ -1,18 +1,16 @@
-import { app, BrowserWindow, Menu, ipcMain, nativeTheme, session } from 'electron'
+import { app, BrowserWindow, Menu, nativeTheme, session } from 'electron'
 import { join } from 'node:path'
 import { DEV_CSP, PROD_CSP } from './csp'
+import { closeDatabase, initDatabase } from './db'
+import { registerIpc } from './ipc'
+
+// 数据目录（%APPDATA%/MirrCV）由应用名决定，必须在任何 getPath 之前设定
+app.setName('MirrCV')
 
 // electron-vite 在 dev 模式注入该变量，指向 Vite dev server；生产环境为 undefined。
 // 不用 app.isPackaged 判断开发态：直接以脚本方式运行 Electron 时它同样返回 true。
 const rendererUrl = process.env.ELECTRON_RENDERER_URL
 const isDev = Boolean(rendererUrl)
-
-// 与 createWindow 里的 webPreferences 保持一致，用于在界面上自检安全基线
-const SECURITY = {
-  contextIsolation: true,
-  nodeIntegration: false,
-  sandbox: true
-}
 
 function isLocalPage(url) {
   if (!url) return false
@@ -59,18 +57,6 @@ function applyNavigationPolicy() {
   })
 }
 
-function registerIpc() {
-  ipcMain.handle('app:ping', () => ({
-    appVersion: app.getVersion(),
-    electron: process.versions.electron,
-    chromium: process.versions.chrome,
-    node: process.versions.node,
-    platform: `${process.platform} ${process.arch}`,
-    security: SECURITY,
-    timestamp: new Date().toISOString()
-  }))
-}
-
 function createWindow() {
   const win = new BrowserWindow({
     width: 1280,
@@ -80,7 +66,7 @@ function createWindow() {
     center: true,
     show: false,
     autoHideMenuBar: true,
-    title: '模拟面试工具',
+    title: 'MirrCV',
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#0f1115' : '#f7f8fa',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
@@ -103,6 +89,10 @@ function createWindow() {
 
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null)
+
+  const { migrated, path } = initDatabase()
+  console.log(`[db] ${path}${migrated ? '（已从旧版本数据目录迁移）' : ''}`)
+
   applyCsp()
   applyPermissionPolicy()
   applyNavigationPolicy()
@@ -112,6 +102,10 @@ app.whenReady().then(() => {
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })
+})
+
+app.on('will-quit', () => {
+  closeDatabase()
 })
 
 app.on('window-all-closed', () => {
