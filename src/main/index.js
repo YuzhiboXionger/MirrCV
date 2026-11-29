@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { DEV_CSP, PROD_CSP } from './csp'
 import { closeDatabase, initDatabase } from './db'
 import { registerIpc } from './ipc'
+import { ensureSeedQuestions } from './services/seed'
 
 // 数据目录（%APPDATA%/MirrCV）由应用名决定，必须在任何 getPath 之前设定
 app.setName('MirrCV')
@@ -92,6 +93,9 @@ app.whenReady().then(() => {
 
   const { migrated, path } = initDatabase()
   console.log(`[db] ${path}${migrated ? '（已从旧版本数据目录迁移）' : ''}`)
+
+  const seed = ensureSeedQuestions()
+  if (seed.imported > 0) console.log(`[seed] 已导入内置题库 ${seed.imported} 道`)
 
   applyCsp()
   applyPermissionPolicy()

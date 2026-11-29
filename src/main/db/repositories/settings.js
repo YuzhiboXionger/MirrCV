@@ -8,6 +8,7 @@ export const DEFAULT_SETTINGS = {
   theme: 'system',
   aiEnabled: 'true',
   voiceEnabled: 'false',
+  seedImported: 'false',
   defaultProvider: 'deepseek',
   'deepseek.baseUrl': 'https://api.deepseek.com/v1',
   'deepseek.model': 'deepseek-chat',

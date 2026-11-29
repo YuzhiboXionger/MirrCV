@@ -29,7 +29,15 @@ contextBridge.exposeInMainWorld('api', {
   },
   questions: {
     list: (filter) => ipcRenderer.invoke('questions:list', filter),
+    get: (id) => ipcRenderer.invoke('questions:get', { id }),
+    create: (payload) => ipcRenderer.invoke('questions:create', payload),
+    update: (payload) => ipcRenderer.invoke('questions:update', payload),
     remove: (id) => ipcRenderer.invoke('questions:remove', { id }),
-    setStatus: (id, status) => ipcRenderer.invoke('questions:setStatus', { id, status })
+    setStatus: (id, status) => ipcRenderer.invoke('questions:setStatus', { id, status }),
+    toggleFavorite: (id) => ipcRenderer.invoke('questions:toggleFavorite', { id }),
+    tags: () => ipcRenderer.invoke('questions:tags'),
+    importPreview: () => ipcRenderer.invoke('questions:importPreview'),
+    importCommit: (payload) => ipcRenderer.invoke('questions:importCommit', payload),
+    exportFile: () => ipcRenderer.invoke('questions:export')
   }
 })

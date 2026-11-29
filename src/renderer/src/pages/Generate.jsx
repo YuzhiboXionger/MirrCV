@@ -71,7 +71,7 @@ export default function Generate() {
 
   async function refreshDrafts() {
     const res = await window.api.questions.list({ source: 'ai', status: 'draft', limit: 30 })
-    if (res.ok) setDrafts(res.data)
+    if (res.ok) setDrafts(res.data.items)
   }
 
   function toggleType(value) {
