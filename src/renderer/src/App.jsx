@@ -1,0 +1,94 @@
+import { useEffect, useState } from 'react'
+
+const SECURITY_ITEMS = [
+  { key: 'contextIsolation', label: 'contextIsolation' },
+  { key: 'nodeIntegration', label: 'nodeIntegration' },
+  { key: 'sandbox', label: 'sandbox' }
+]
+
+export default function App() {
+  const [info, setInfo] = useState(null)
+  const [latencyMs, setLatencyMs] = useState(null)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    if (!window.api) {
+      setError('preload 未注入 window.api')
+      return
+    }
+    const startedAt = performance.now()
+    window.api
+      .ping()
+      .then((data) => {
+        setInfo(data)
+        setLatencyMs(Math.round(performance.now() - startedAt))
+      })
+      .catch((err) => setError(err?.message || String(err)))
+  }, [])
+
+  return (
+    <main className="page">
+      <header className="header">
+        <h1>模拟面试工具</h1>
+        <p className="subtitle">v0.1 · 工程骨架与可行性验证</p>
+      </header>
+
+      {error && <p className="error">IPC 调用失败：{error}</p>}
+
+      {!info && !error && <p className="hint">正在读取运行环境…</p>}
+
+      {info && (
+        <div className="grid">
+          <section className="card">
+            <h2>运行环境</h2>
+            <dl className="rows">
+              <div className="row">
+                <dt>应用版本</dt>
+                <dd>{info.appVersion}</dd>
+              </div>
+              <div className="row">
+                <dt>Electron</dt>
+                <dd>{info.electron}</dd>
+              </div>
+              <div className="row">
+                <dt>Chromium</dt>
+                <dd>{info.chromium}</dd>
+              </div>
+              <div className="row">
+                <dt>Node.js</dt>
+                <dd>{info.node}</dd>
+              </div>
+              <div className="row">
+                <dt>平台</dt>
+                <dd>{info.platform}</dd>
+              </div>
+            </dl>
+          </section>
+
+          <section className="card">
+            <h2>IPC 桥接</h2>
+            <p className="status ok">接通正常</p>
+            <p className="hint">往返耗时 {latencyMs} ms</p>
+            <p className="hint">渲染层无 Node 权限，全部数据经主进程白名单通道。</p>
+          </section>
+
+          <section className="card">
+            <h2>安全基线</h2>
+            <ul className="checklist">
+              {SECURITY_ITEMS.map((item) => {
+                const enabled = item.key === 'nodeIntegration' ? !info.security[item.key] : info.security[item.key]
+                return (
+                  <li key={item.key} className={enabled ? 'ok' : 'bad'}>
+                    {item.label}
+                    <span>{item.key === 'nodeIntegration' ? (enabled ? '已关闭' : '已开启') : enabled ? '已开启' : '已关闭'}</span>
+                  </li>
+                )
+              })}
+            </ul>
+            <p className="hint">CSP、外链拦截、权限白名单（仅麦克风）已同时启用。</p>
+          </section>
+        </div>
+      )}
+    </main>
+  )
+}
