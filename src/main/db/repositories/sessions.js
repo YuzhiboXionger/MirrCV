@@ -99,3 +99,28 @@ export function listSessions({ limit = 20, offset = 0 } = {}) {
 export function countSessions() {
   return Number(getDb().prepare('SELECT COUNT(*) AS total FROM sessions').get().total)
 }
+
+/**
+ * 场次总分 = 自评分平均，未评分的题目不计入。
+ * 没有任何自评分时置空，避免把 0 分误当成真实成绩。
+ */
+export function recomputeTotalScore(sessionId) {
+  const row = getDb()
+    .prepare(
+      'SELECT AVG(self_score) AS avg_score FROM session_items WHERE session_id = ? AND self_score IS NOT NULL'
+    )
+    .get(sessionId)
+  const total = row?.avg_score == null ? null : Math.round(Number(row.avg_score) * 10) / 10
+  getDb().prepare('UPDATE sessions SET total_score = ? WHERE id = ?').run(total, sessionId)
+  return total
+}
+
+export function updateSessionSummary(id, summary) {
+  getDb().prepare('UPDATE sessions SET summary = ? WHERE id = ?').run(summary, id)
+  return getSession(id)
+}
+
+/** 删除会话；session_items 由外键 ON DELETE CASCADE 一并清除 */
+export function deleteSession(id) {
+  return getDb().prepare('DELETE FROM sessions WHERE id = ?').run(id).changes > 0
+}

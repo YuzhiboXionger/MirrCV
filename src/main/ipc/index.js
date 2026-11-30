@@ -5,6 +5,7 @@ import { getAllSettings, setSetting } from '../db/repositories/settings'
 import { clearSecret, getSecretStatus, setSecret } from '../secure-store'
 import { registerAiIpc } from './ai'
 import { registerQuestionIpc } from './questions'
+import { registerReviewIpc } from './review'
 import { registerSessionIpc } from './sessions'
 import { handle } from './respond'
 
@@ -70,4 +71,5 @@ export function registerIpc() {
   registerAiIpc()
   registerQuestionIpc()
   registerSessionIpc()
+  registerReviewIpc()
 }

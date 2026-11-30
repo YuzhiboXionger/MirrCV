@@ -381,7 +381,10 @@ export default function InterviewRoom() {
 
       {readOnly && (
         <p className="feedback ok">
-          本场面试已于 {formatDateTime(session.finished_at)} 结束，当前为只读回看；评分与复盘将在 v0.6 加入。
+          本场面试已于 {formatDateTime(session.finished_at)} 结束，当前为只读回看；
+          <Link className="inline-link" to={`/review/${session.id}`}>
+            前往复盘
+          </Link>
         </p>
       )}
 

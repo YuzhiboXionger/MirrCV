@@ -57,3 +57,32 @@ export function saveAnswer(itemId, { answerText, durationSec, answerMode } = {})
     .run(...params)
   return getSessionItem(itemId)
 }
+
+/** 复盘写入自评分与笔记；selfScore 传 null 表示清除评分 */
+export function saveSelfReview(itemId, { selfScore, selfNote } = {}) {
+  const sets = []
+  const params = []
+
+  if (selfScore !== undefined) {
+    sets.push('self_score = ?')
+    params.push(selfScore === null ? null : Math.min(100, Math.max(0, Math.round(selfScore))))
+  }
+  if (selfNote !== undefined) {
+    sets.push('self_note = ?')
+    params.push(selfNote)
+  }
+
+  if (sets.length === 0) return getSessionItem(itemId)
+
+  params.push(itemId)
+  getDb().prepare(`UPDATE session_items SET ${sets.join(', ')} WHERE id = ?`).run(...params)
+  return getSessionItem(itemId)
+}
+
+/** 写入 AI 评分；重评时整体覆盖并同步 ai_model */
+export function saveAiScore(itemId, { aiScore, aiDetail, aiModel }) {
+  getDb()
+    .prepare('UPDATE session_items SET ai_score = ?, ai_detail = ?, ai_model = ? WHERE id = ?')
+    .run(aiScore ?? null, aiDetail ?? null, aiModel ?? null, itemId)
+  return getSessionItem(itemId)
+}

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import {
   countSessions,
+  deleteSession,
   finishSession,
   getInProgressSession,
   getSession,
@@ -66,4 +67,6 @@ export function registerSessionIpc() {
     const { limit = 20, offset = 0 } = input || {}
     return { items: listSessions({ limit, offset }), total: countSessions() }
   })
+
+  handle('sessions:remove', idSchema, ({ id }) => ({ removed: deleteSession(id) }))
 }

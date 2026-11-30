@@ -49,6 +49,12 @@ contextBridge.exposeInMainWorld('api', {
     saveAnswer: (payload) => ipcRenderer.invoke('sessions:saveAnswer', payload),
     finish: (id) => ipcRenderer.invoke('sessions:finish', { id }),
     setTimer: (id, enabled) => ipcRenderer.invoke('sessions:setTimer', { id, enabled }),
-    list: (payload) => ipcRenderer.invoke('sessions:list', payload)
+    list: (payload) => ipcRenderer.invoke('sessions:list', payload),
+    remove: (id) => ipcRenderer.invoke('sessions:remove', { id })
+  },
+  review: {
+    saveSelf: (payload) => ipcRenderer.invoke('review:saveSelf', payload),
+    scoreItem: (payload) => ipcRenderer.invoke('review:scoreItem', payload),
+    summarize: (payload) => ipcRenderer.invoke('review:summarize', payload)
   }
 })

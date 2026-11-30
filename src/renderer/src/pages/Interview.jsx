@@ -436,13 +436,21 @@ export default function Interview() {
                       <span className="tag">{session.item_count} 题</span>
                       {session.skipped_count > 0 && <span className="tag">跳过 {session.skipped_count}</span>}
                       <span className="tag">耗时 {formatDuration(session.total_duration)}</span>
+                      {finished && session.total_score != null && (
+                        <span className="tag accent">总分 {session.total_score}</span>
+                      )}
                     </span>
                   </div>
                   <div className="session-side">
                     <span className="hint">{formatDateTime(session.started_at)}</span>
                     <Link className="btn ghost" to={`/interview/${session.id}`}>
-                      {finished ? '查看' : '继续'}
+                      {finished ? '回看' : '继续'}
                     </Link>
+                    {finished && (
+                      <Link className="btn primary" to={`/review/${session.id}`}>
+                        复盘
+                      </Link>
+                    )}
                   </div>
                 </li>
               )

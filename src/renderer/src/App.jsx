@@ -4,6 +4,7 @@ import Bank from './pages/Bank'
 import Generate from './pages/Generate'
 import Interview from './pages/Interview'
 import InterviewRoom from './pages/InterviewRoom'
+import Review from './pages/Review'
 import Settings from './pages/Settings'
 
 export default function App() {
@@ -26,6 +27,7 @@ export default function App() {
         <Route path="/generate" element={<Generate />} />
         <Route path="/interview" element={<Interview />} />
         <Route path="/interview/:id" element={<InterviewRoom />} />
+        <Route path="/review/:id" element={<Review />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="*" element={<Home />} />
       </Routes>
