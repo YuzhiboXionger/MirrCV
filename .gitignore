@@ -6,3 +6,7 @@ dist/
 *.db-wal
 *.db-shm
 .DS_Store
+
+# 内部文档：仅本地保留，不提交到远程仓库
+实施步骤.md
+方案设计.md
