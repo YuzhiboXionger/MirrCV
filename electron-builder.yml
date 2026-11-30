@@ -1,0 +1,42 @@
+appId: com.mirrcv.desktop
+productName: MirrCV
+copyright: Copyright © 2026 MirrCV
+
+directories:
+  output: dist
+  buildResources: build
+
+files:
+  - out/**/*
+  - package.json
+  - '!**/*.map'
+
+extraResources:
+  - from: resources/seed-questions.json
+    to: seed-questions.json
+
+asar: true
+npmRebuild: false
+publish: null
+
+win:
+  icon: build/icon.png
+  target:
+    - target: nsis
+      arch: [x64]
+    - target: portable
+      arch: [x64]
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: MirrCV
+  artifactName: ${productName}-Setup-${version}.${ext}
+  # 卸载时保留 %APPDATA%/MirrCV（数据库与自动备份），与「关于」中的说明一致
+  deleteAppDataOnUninstall: false
+
+portable:
+  artifactName: ${productName}-Portable-${version}.${ext}

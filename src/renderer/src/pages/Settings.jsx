@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { formatDateTime } from '../lib/format'
+import { applyTheme } from '../lib/theme'
 
 const PROVIDERS = [
   { id: 'deepseek', label: 'DeepSeek', baseUrlHint: 'https://api.deepseek.com/v1', modelHint: 'deepseek-chat' },
@@ -451,6 +452,7 @@ export default function Settings() {
   const [settings, setSettings] = useState(null)
   const [secrets, setSecrets] = useState(null)
   const [paths, setPaths] = useState(null)
+  const [appVersion, setAppVersion] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
@@ -467,15 +469,21 @@ export default function Settings() {
       setSettings(res.data.settings)
       setSecrets(res.data.secrets)
       setPaths(res.data.paths)
+      applyTheme(res.data.settings.theme)
+    })
+    window.api.ping().then((res) => {
+      if (res.ok) setAppVersion(res.data.appVersion)
     })
   }, [])
 
   async function updateSetting(key, value) {
     const previous = settings[key]
     setSettings((s) => ({ ...s, [key]: value }))
+    if (key === 'theme') applyTheme(value)
     const res = await window.api.settings.set(key, value)
     if (!res.ok) {
       setSettings((s) => ({ ...s, [key]: previous }))
+      if (key === 'theme') applyTheme(previous)
       setError(`保存失败：${res.message}`)
     }
   }
@@ -531,7 +539,7 @@ export default function Settings() {
             <option value="dark">深色</option>
           </select>
         </label>
-        <p className="hint">主题目前只保存偏好，实际换肤在 v0.9 落地。</p>
+        <p className="hint">「跟随系统」会随系统深浅色实时切换，选择浅色 / 深色后固定不变。</p>
 
         <label className="field">
           <span>默认 Provider</span>
@@ -579,6 +587,46 @@ export default function Settings() {
       </div>
 
       <VoiceCard settings={settings} secret={secrets.doubaoAsr} onSecretChange={setSecrets} />
+
+      <section className="card about-card">
+        <h2>关于</h2>
+        <dl className="rows">
+          <div className="row">
+            <dt>版本</dt>
+            <dd>v{appVersion || '—'}</dd>
+          </div>
+          <div className="row">
+            <dt>数据目录</dt>
+            <dd className="path">{paths.dataDir}</dd>
+          </div>
+          <div className="row">
+            <dt>数据库</dt>
+            <dd className="path">{paths.dbFile}</dd>
+          </div>
+          <div className="row">
+            <dt>日志目录</dt>
+            <dd className="path">{paths.logsDir}</dd>
+          </div>
+        </dl>
+
+        <div className="about-block">
+          <h3>第三方服务</h3>
+          <ul>
+            <li>DeepSeek：AI 出题、追问与评分，仅在启用并配置 Key 后调用</li>
+            <li>豆包 · 方舟：AI 出题、追问与评分，同上</li>
+            <li>豆包 · 流式语音识别：语音作答，音频只在内存中处理</li>
+          </ul>
+        </div>
+
+        <div className="about-block">
+          <h3>数据与卸载</h3>
+          <p className="hint">
+            卸载应用默认保留数据目录（含数据库与自动备份），重新安装后可直接继续使用；需要彻底清理时手动删除上述目录。
+          </p>
+        </div>
+
+        <p className="hint">日志只记录错误堆栈与 AI 调用耗时 / token 数，不包含题目与答案正文。</p>
+      </section>
         </>
       )}
     </main>

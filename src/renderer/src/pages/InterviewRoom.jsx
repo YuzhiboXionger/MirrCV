@@ -499,6 +499,41 @@ export default function InterviewRoom() {
     resetVoice()
   }
 
+  // 快捷键：Ctrl+S 保存、Alt+←/→ 切换题目、Alt+P 暂停/继续
+  useEffect(() => {
+    function onKeyDown(event) {
+      const mod = event.ctrlKey || event.metaKey
+
+      if (mod && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 's') {
+        event.preventDefault()
+        if (!readOnly) flushSave()
+        return
+      }
+
+      if (!event.altKey || mod || event.shiftKey) return
+
+      if (event.key === 'ArrowRight') {
+        event.preventDefault()
+        if (session && activeIndex < session.items.length - 1) switchTo(activeIndex + 1)
+        return
+      }
+
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault()
+        if (activeIndex > 0) switchTo(activeIndex - 1)
+        return
+      }
+
+      if (event.key.toLowerCase() === 'p') {
+        event.preventDefault()
+        if (!readOnly) togglePause()
+      }
+    }
+
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [readOnly, session, activeIndex, voiceStatus])
+
   if (loading) {
     return (
       <main className="page wide">
@@ -808,7 +843,9 @@ export default function InterviewRoom() {
                         ? '已自动保存'
                         : '输入后 800ms 自动保存'}
             </span>
-            <span className="hint">{answerText.length} 字</span>
+            <span className="hint">
+              {readOnly ? `${answerText.length} 字` : `${answerText.length} 字 · Ctrl+S 保存 · Alt+←/→ 切题 · Alt+P 暂停`}
+            </span>
           </div>
         </section>
       </div>

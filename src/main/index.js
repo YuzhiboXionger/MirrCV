@@ -3,11 +3,15 @@ import { join } from 'node:path'
 import { DEV_CSP, PROD_CSP } from './csp'
 import { closeDatabase, initDatabase, setDbInitError } from './db'
 import { registerIpc } from './ipc'
+import { installGlobalErrorHandlers, writeLog } from './logger'
 import { runAutoBackupIfDue } from './services/backup'
 import { ensureSeedQuestions } from './services/seed'
 
 // 数据目录（%APPDATA%/MirrCV）由应用名决定，必须在任何 getPath 之前设定
 app.setName('MirrCV')
+
+// 主进程未捕获异常统一写日志，避免用户侧只剩一个静默退出的窗口
+installGlobalErrorHandlers()
 
 // electron-vite 在 dev 模式注入该变量，指向 Vite dev server；生产环境为 undefined。
 // 不用 app.isPackaged 判断开发态：直接以脚本方式运行 Electron 时它同样返回 true。
@@ -76,6 +80,8 @@ function createWindow() {
       nodeIntegration: false,
       sandbox: true,
       webSecurity: true,
+      // 生产包不提供 DevTools 入口，也不允许程序化打开
+      devTools: isDev,
       spellcheck: false
     }
   })
@@ -104,6 +110,7 @@ app.whenReady().then(() => {
     if (autoBackup) console.log(`[backup] 已自动备份：${autoBackup}`)
   } catch (err) {
     setDbInitError(err.message)
+    writeLog('db', err?.stack || err.message)
     console.error(`[db] 初始化失败：${err.message}`)
   }
 

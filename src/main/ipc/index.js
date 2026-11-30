@@ -2,6 +2,7 @@ import { app, shell } from 'electron'
 import { z } from 'zod'
 import { getDataDir, getDbFilePath, getDbInitError, isDatabaseReady } from '../db'
 import { getAllSettings, setSetting } from '../db/repositories/settings'
+import { getLogDir, writeLog } from '../logger'
 import { clearSecret, getSecretStatus, setSecret } from '../secure-store'
 import { registerAiIpc } from './ai'
 import { registerBackupIpc } from './backup'
@@ -26,6 +27,11 @@ const settingSchema = z.object({
 const secretSchema = providerSchema.extend({
   apiKey: z.string().min(8, 'API Key 至少 8 位').max(4096)
 })
+const rendererErrorSchema = z.object({
+  message: z.string().max(2000),
+  stack: z.string().max(8000).optional().default(''),
+  componentStack: z.string().max(8000).optional().default('')
+})
 
 /**
  * 统一注册 IPC：入参先过 zod，再进业务；所有返回都是 { ok, data } / { ok, code, message }。
@@ -48,8 +54,14 @@ export function registerIpc() {
   handle('settings:load', null, async () => ({
     settings: getAllSettings(),
     secrets: await getSecretStatus(),
-    paths: { dataDir: getDataDir(), dbFile: getDbFilePath() }
+    paths: { dataDir: getDataDir(), dbFile: getDbFilePath(), logsDir: getLogDir() }
   }))
+
+  // 渲染层异常只记录错误信息与堆栈，不接收页面数据，避免把题干 / 作答写进日志
+  handle('log:rendererError', rendererErrorSchema, ({ message, stack, componentStack }) => {
+    writeLog('renderer', [message, stack, componentStack].filter(Boolean).join('\n'))
+    return { logged: true }
+  })
 
   handle('settings:set', settingSchema, ({ key, value }) => setSetting(key, value))
 

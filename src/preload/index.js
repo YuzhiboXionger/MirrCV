@@ -78,5 +78,8 @@ contextBridge.exposeInMainWorld('api', {
     export: () => ipcRenderer.invoke('backup:export'),
     chooseImport: () => ipcRenderer.invoke('backup:chooseImport'),
     restore: () => ipcRenderer.invoke('backup:restore')
+  },
+  log: {
+    rendererError: (payload) => ipcRenderer.invoke('log:rendererError', payload)
   }
 })
