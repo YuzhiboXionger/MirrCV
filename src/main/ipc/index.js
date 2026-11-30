@@ -1,12 +1,14 @@
 import { app, shell } from 'electron'
 import { z } from 'zod'
-import { getDataDir, getDbFilePath } from '../db'
+import { getDataDir, getDbFilePath, getDbInitError, isDatabaseReady } from '../db'
 import { getAllSettings, setSetting } from '../db/repositories/settings'
 import { clearSecret, getSecretStatus, setSecret } from '../secure-store'
 import { registerAiIpc } from './ai'
+import { registerBackupIpc } from './backup'
 import { registerQuestionIpc } from './questions'
 import { registerReviewIpc } from './review'
 import { registerSessionIpc } from './sessions'
+import { registerStatsIpc } from './stats'
 import { registerVoiceIpc } from './voice'
 import { handle } from './respond'
 
@@ -38,6 +40,8 @@ export function registerIpc() {
     node: process.versions.node,
     platform: `${process.platform} ${process.arch}`,
     security: SETTINGS,
+    dbReady: isDatabaseReady(),
+    dbError: getDbInitError(),
     timestamp: new Date().toISOString()
   }))
 
@@ -74,4 +78,6 @@ export function registerIpc() {
   registerSessionIpc()
   registerReviewIpc()
   registerVoiceIpc()
+  registerStatsIpc()
+  registerBackupIpc()
 }

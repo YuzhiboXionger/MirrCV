@@ -1,8 +1,9 @@
 import { app, BrowserWindow, Menu, nativeTheme, session } from 'electron'
 import { join } from 'node:path'
 import { DEV_CSP, PROD_CSP } from './csp'
-import { closeDatabase, initDatabase } from './db'
+import { closeDatabase, initDatabase, setDbInitError } from './db'
 import { registerIpc } from './ipc'
+import { runAutoBackupIfDue } from './services/backup'
 import { ensureSeedQuestions } from './services/seed'
 
 // 数据目录（%APPDATA%/MirrCV）由应用名决定，必须在任何 getPath 之前设定
@@ -91,11 +92,20 @@ function createWindow() {
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null)
 
-  const { migrated, path } = initDatabase()
-  console.log(`[db] ${path}${migrated ? '（已从旧版本数据目录迁移）' : ''}`)
+  // 数据库损坏时不阻断启动：窗口照常打开，可在设置页从备份还原
+  try {
+    const { migrated, path } = initDatabase()
+    console.log(`[db] ${path}${migrated ? '（已从旧版本数据目录迁移）' : ''}`)
 
-  const seed = ensureSeedQuestions()
-  if (seed.imported > 0) console.log(`[seed] 已导入内置题库 ${seed.imported} 道`)
+    const seed = ensureSeedQuestions()
+    if (seed.imported > 0) console.log(`[seed] 已导入内置题库 ${seed.imported} 道`)
+
+    const autoBackup = runAutoBackupIfDue()
+    if (autoBackup) console.log(`[backup] 已自动备份：${autoBackup}`)
+  } catch (err) {
+    setDbInitError(err.message)
+    console.error(`[db] 初始化失败：${err.message}`)
+  }
 
   applyCsp()
   applyPermissionPolicy()

@@ -9,6 +9,8 @@ export const DEFAULT_SETTINGS = {
   aiEnabled: 'true',
   voiceEnabled: 'false',
   seedImported: 'false',
+  autoBackup: 'false',
+  lastAutoBackupAt: '',
   defaultProvider: 'deepseek',
   'deepseek.baseUrl': 'https://api.deepseek.com/v1',
   'deepseek.model': 'deepseek-chat',

@@ -37,7 +37,7 @@ export default function Home() {
     <main className="page">
       <header className="header">
         <h1>MirrCV</h1>
-        <p className="subtitle">v0.7 · 语音作答</p>
+        <p className="subtitle">v0.8 · 统计与备份</p>
       </header>
 
       {current && (
@@ -60,6 +60,21 @@ export default function Home() {
       )}
 
       {error && <p className="error">IPC 调用失败：{error}</p>}
+
+      {info && info.dbReady === false && (
+        <section className="card">
+          <div className="card-head">
+            <h2>数据不可用</h2>
+            <span className="tag bad">需要修复</span>
+          </div>
+          <p className="hint">{info.dbError || '数据库未能打开，可能已损坏。'}</p>
+          <div className="actions">
+            <Link className="btn primary" to="/settings">
+              从备份还原
+            </Link>
+          </div>
+        </section>
+      )}
 
       {!info && !error && <p className="hint">正在读取运行环境…</p>}
 

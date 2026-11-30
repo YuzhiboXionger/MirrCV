@@ -6,18 +6,37 @@ import { MIGRATIONS } from './migrations'
 
 let db = null
 let dbFilePath = ''
+let initError = null
 
 export function getDataDir() {
   return join(app.getPath('userData'), 'data')
 }
 
 export function getDbFilePath() {
-  return dbFilePath
+  return dbFilePath || join(getDataDir(), 'interview.db')
 }
 
 export function getDb() {
-  if (!db) throw new Error('数据库尚未初始化')
+  if (!db) {
+    const err = new Error('数据库尚未初始化')
+    err.code = 'DB_NOT_READY'
+    throw err
+  }
   return db
+}
+
+/** 数据库是否可用；还原备份时允许在不可用状态下重新打开 */
+export function isDatabaseReady() {
+  return Boolean(db)
+}
+
+/** 启动失败原因，供设置页提示与「从备份还原」入口使用 */
+export function getDbInitError() {
+  return initError
+}
+
+export function setDbInitError(message) {
+  initError = message || null
 }
 
 /**
@@ -65,13 +84,20 @@ function applyMigrations(conn) {
 /** 打开数据库、建表并执行未应用的迁移。返回是否从旧版本迁移过数据。 */
 export function initDatabase() {
   mkdirSync(getDataDir(), { recursive: true })
+  closeDatabase()
   const migrated = migrateLegacyDatabase()
 
   dbFilePath = join(getDataDir(), 'interview.db')
-  db = new DatabaseSync(dbFilePath)
-  db.exec('PRAGMA journal_mode = WAL')
-  db.exec('PRAGMA foreign_keys = ON')
-  applyMigrations(db)
+  try {
+    db = new DatabaseSync(dbFilePath)
+    db.exec('PRAGMA journal_mode = WAL')
+    db.exec('PRAGMA foreign_keys = ON')
+    applyMigrations(db)
+  } catch (err) {
+    closeDatabase()
+    throw err
+  }
+  initError = null
 
   return { migrated, path: dbFilePath }
 }

@@ -69,5 +69,14 @@ contextBridge.exposeInMainWorld('api', {
     saveSelf: (payload) => ipcRenderer.invoke('review:saveSelf', payload),
     scoreItem: (payload) => ipcRenderer.invoke('review:scoreItem', payload),
     summarize: (payload) => ipcRenderer.invoke('review:summarize', payload)
+  },
+  stats: {
+    overview: (range) => ipcRenderer.invoke('stats:overview', { range })
+  },
+  backup: {
+    status: () => ipcRenderer.invoke('backup:status'),
+    export: () => ipcRenderer.invoke('backup:export'),
+    chooseImport: () => ipcRenderer.invoke('backup:chooseImport'),
+    restore: () => ipcRenderer.invoke('backup:restore')
   }
 })

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { formatDateTime } from '../lib/format'
 
 const PROVIDERS = [
   { id: 'deepseek', label: 'DeepSeek', baseUrlHint: 'https://api.deepseek.com/v1', modelHint: 'deepseek-chat' },
@@ -264,6 +265,188 @@ function VoiceCard({ settings, secret, onSecretChange }) {
   )
 }
 
+function formatSize(bytes) {
+  if (!bytes) return '0 B'
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`
+}
+
+function BackupCard({ settings }) {
+  const [status, setStatus] = useState(null)
+  const [preview, setPreview] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [feedback, setFeedback] = useState(null)
+
+  async function refresh() {
+    const res = await window.api.backup.status()
+    if (res.ok) setStatus(res.data)
+  }
+
+  useEffect(() => {
+    refresh()
+  }, [])
+
+  const exportFile = async () => {
+    setBusy(true)
+    setFeedback(null)
+    const res = await window.api.backup.export()
+    setBusy(false)
+    if (!res.ok) {
+      setFeedback({ type: 'bad', text: res.message })
+      return
+    }
+    if (res.data.canceled) return
+    setFeedback({ type: 'ok', text: `已导出：${res.data.filePath}` })
+  }
+
+  const chooseImport = async () => {
+    setFeedback(null)
+    setBusy(true)
+    const res = await window.api.backup.chooseImport()
+    setBusy(false)
+    if (!res.ok) {
+      setFeedback({ type: 'bad', text: res.message })
+      return
+    }
+    if (!res.data.canceled) setPreview(res.data)
+  }
+
+  const confirmRestore = async () => {
+    setBusy(true)
+    setFeedback(null)
+    const res = await window.api.backup.restore()
+    setBusy(false)
+    if (!res.ok) {
+      setFeedback({ type: 'bad', text: res.message })
+      return
+    }
+    setPreview(null)
+    setFeedback({ type: 'ok', text: '还原完成，正在刷新界面…' })
+    setTimeout(() => window.location.reload(), 800)
+  }
+
+  const toggleAuto = async (checked) => {
+    setBusy(true)
+    setFeedback(null)
+    const res = await window.api.settings.set('autoBackup', String(checked))
+    setBusy(false)
+    if (!res.ok) {
+      setFeedback({ type: 'bad', text: res.message })
+      return
+    }
+    await refresh()
+    setFeedback({
+      type: 'ok',
+      text: checked ? '已开启：每周首次启动自动备份一次，保留最近 5 份' : '已关闭每周自动备份'
+    })
+  }
+
+  const dbReady = status?.dbReady !== false
+  const autoBackup = (settings?.autoBackup ?? status?.autoBackup) === 'true'
+
+  return (
+    <section className="card backup-card">
+      <header className="card-head">
+        <h2>备份与还原</h2>
+        <span className={dbReady ? 'tag ok' : 'tag bad'}>{dbReady ? '数据库正常' : '数据库不可用'}</span>
+      </header>
+
+      <dl className="rows">
+        <div className="row">
+          <dt>数据目录</dt>
+          <dd className="path">{status?.dataDir || '读取中…'}</dd>
+        </div>
+        <div className="row">
+          <dt>最近自动备份</dt>
+          <dd>{status?.lastAutoBackupAt ? formatDateTime(status.lastAutoBackupAt) : '尚未执行'}</dd>
+        </div>
+      </dl>
+
+      {!dbReady && (
+        <p className="feedback bad">
+          数据库未能打开：{status?.dbError || '未知原因'}。可直接选择备份文件还原，无需先修好数据库。
+        </p>
+      )}
+
+      <div className="actions">
+        <button className="btn primary" onClick={exportFile} disabled={busy || !dbReady}>
+          导出备份
+        </button>
+        <button className="btn" onClick={chooseImport} disabled={busy}>
+          从备份还原
+        </button>
+        <button className="btn ghost" onClick={refresh} disabled={busy}>
+          刷新状态
+        </button>
+      </div>
+
+      <SwitchRow
+        label="每周自动备份"
+        description="启动时检查，距上次超过 7 天则自动导出一份到 userData/backups，仅保留最近 5 份"
+        checked={autoBackup}
+        onChange={toggleAuto}
+      />
+
+      {preview && (
+        <div className="backup-preview">
+          <h3>待还原备份</h3>
+          <dl className="rows">
+            <div className="row">
+              <dt>文件</dt>
+              <dd className="path">{preview.fileName}</dd>
+            </div>
+            <div className="row">
+              <dt>导出版本</dt>
+              <dd>
+                v{preview.appVersion} · 数据结构 v{preview.schemaVersion}
+              </dd>
+            </div>
+            <div className="row">
+              <dt>导出时间</dt>
+              <dd>{preview.exportedAt ? formatDateTime(preview.exportedAt) : '未知'}</dd>
+            </div>
+            <div className="row">
+              <dt>数据量</dt>
+              <dd>
+                {preview.counts.sessions ?? 0} 场面试 · {preview.counts.questions ?? 0} 道题
+              </dd>
+            </div>
+          </dl>
+          {preview.warning && <p className="feedback bad">{preview.warning}</p>}
+          <p className="hint">还原会覆盖当前数据库（含面试记录、题库与设置），确认前请先导出当前数据。</p>
+          <div className="actions">
+            <button className="btn primary" onClick={confirmRestore} disabled={busy}>
+              {busy ? '还原中…' : '覆盖并还原'}
+            </button>
+            <button className="btn ghost" onClick={() => setPreview(null)} disabled={busy}>
+              取消
+            </button>
+          </div>
+        </div>
+      )}
+
+      {status?.backups?.length > 0 && (
+        <div className="backup-list">
+          <h3>自动备份文件</h3>
+          <ul>
+            {status.backups.map((backup) => (
+              <li key={backup.name}>
+                <span className="path">{backup.name}</span>
+                <span className="hint">
+                  {formatDateTime(backup.mtime)} · {formatSize(backup.size)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {feedback && <p className={`feedback ${feedback.type}`}>{feedback.text}</p>}
+    </section>
+  )
+}
+
 export default function Settings() {
   const [settings, setSettings] = useState(null)
   const [secrets, setSecrets] = useState(null)
@@ -302,9 +485,6 @@ export default function Settings() {
     setNotice(res.ok ? `已打开：${res.data}` : `打开失败：${res.message}`)
   }
 
-  if (error) return <main className="page"><p className="error">{error}</p></main>
-  if (!settings) return <main className="page"><p className="hint">正在读取设置…</p></main>
-
   return (
     <main className="page">
       <header className="header">
@@ -312,6 +492,14 @@ export default function Settings() {
         <p className="subtitle">修改后立即写入本地数据库，重启不丢失</p>
       </header>
 
+      {error && <p className="error">{error}</p>}
+
+      <BackupCard settings={settings} />
+
+      {!settings && <p className="hint">正在读取设置…</p>}
+
+      {settings && (
+        <>
       <section className="card">
         <h2>数据目录</h2>
         <dl className="rows">
@@ -391,6 +579,8 @@ export default function Settings() {
       </div>
 
       <VoiceCard settings={settings} secret={secrets.doubaoAsr} onSecretChange={setSecrets} />
+        </>
+      )}
     </main>
   )
 }
