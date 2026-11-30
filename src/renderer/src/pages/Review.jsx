@@ -41,6 +41,7 @@ export default function Review() {
 
   const [deleteConfirm, setDeleteConfirm] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [exporting, setExporting] = useState('')
 
   useEffect(() => {
     let alive = true
@@ -173,6 +174,20 @@ export default function Review() {
     navigate('/interview')
   }
 
+  async function exportReport(format) {
+    setExporting(format)
+    setError('')
+    const res = await window.api.review.exportReport({ sessionId: session.id, format })
+    setExporting('')
+    if (!res.ok) {
+      setError(res.message)
+      return
+    }
+    if (res.data) {
+      setNotice(`已导出${format === 'pdf' ? ' PDF' : ' Markdown'}：${res.data.filePath}`)
+    }
+  }
+
   if (loading) {
     return (
       <main className="page wide">
@@ -250,6 +265,12 @@ export default function Review() {
           <Link className="btn primary" to={`/interview/${session.id}`}>
             只读回看
           </Link>
+          <button className="btn" onClick={() => exportReport('markdown')} disabled={Boolean(exporting)}>
+            {exporting === 'markdown' ? '导出中…' : '导出 Markdown'}
+          </button>
+          <button className="btn" onClick={() => exportReport('pdf')} disabled={Boolean(exporting)}>
+            {exporting === 'pdf' ? '导出中…' : '导出 PDF'}
+          </button>
           <Link className="btn ghost" to="/interview">
             返回历史
           </Link>

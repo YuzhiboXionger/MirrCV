@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { getProvider, testProviderConnection } from '../ai'
 import { cancelGeneration, startGeneration } from '../services/question-generator'
 import { cancelFollowup, startFollowup } from '../services/followup'
+import { cancelJdGeneration, pickJdFile, startJdGeneration } from '../services/jd'
 import { handle, handleWithEvent } from './respond'
 
 const testSchema = z.object({
@@ -16,6 +17,16 @@ const generateSchema = z.object({
   provider: z.enum(['deepseek', 'doubao']).optional(),
   position: z.string().trim().min(1, '请填写目标岗位').max(60),
   stack: z.string().max(200).optional().default(''),
+  types: z.array(z.enum(['technical', 'behavioral', 'general'])).min(1, '至少选择一种题型'),
+  count: z.number().int().min(1).max(20),
+  difficulty: z.number().int().min(1).max(3).optional()
+})
+
+const jdGenerateSchema = z.object({
+  requestId: z.string().min(1).max(80),
+  provider: z.enum(['deepseek', 'doubao']).optional(),
+  jdText: z.string().trim().min(20, 'JD 文本至少 20 个字').max(20000),
+  position: z.string().trim().max(60).optional().default(''),
   types: z.array(z.enum(['technical', 'behavioral', 'general'])).min(1, '至少选择一种题型'),
   count: z.number().int().min(1).max(20),
   difficulty: z.number().int().min(1).max(3).optional()
@@ -67,4 +78,20 @@ export function registerAiIpc() {
   })
 
   handle('ai:followupCancel', cancelSchema, ({ requestId }) => ({ cancelled: cancelFollowup(requestId) }))
+
+  handleWithEvent('ai:generateFromJd', jdGenerateSchema, async (event, input) => {
+    const provider = await getProvider(input.provider)
+    startJdGeneration({
+      provider,
+      input,
+      emit: (payload) => {
+        if (!event.sender.isDestroyed()) event.sender.send('ai:event', payload)
+      }
+    })
+    return { requestId: input.requestId }
+  })
+
+  handle('ai:cancelJd', cancelSchema, ({ requestId }) => ({ cancelled: cancelJdGeneration(requestId) }))
+
+  handleWithEvent('ai:pickJdFile', null, (event) => pickJdFile(event))
 }

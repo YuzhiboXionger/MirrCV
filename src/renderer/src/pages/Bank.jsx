@@ -22,6 +22,15 @@ function splitList(value, separator = /[,，]/) {
     .filter(Boolean)
 }
 
+function parseQuality(value) {
+  if (!value) return null
+  try {
+    return JSON.parse(value)
+  } catch {
+    return null
+  }
+}
+
 export default function Bank() {
   const [filters, setFilters] = useState({
     type: '',
@@ -43,6 +52,9 @@ export default function Bank() {
   const [confirmId, setConfirmId] = useState(null)
   const [busy, setBusy] = useState(false)
   const [importPreview, setImportPreview] = useState(null)
+  const [dupGroups, setDupGroups] = useState(null)
+  const [dupBusy, setDupBusy] = useState(false)
+  const [qualityBusy, setQualityBusy] = useState(false)
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -228,6 +240,51 @@ export default function Bank() {
     if (res.data) setNotice(`已导出 ${res.data.count} 道题到 ${res.data.filePath}`)
   }
 
+  async function scanDuplicates() {
+    setDupBusy(true)
+    setError('')
+    const res = await window.api.questions.findDuplicates()
+    setDupBusy(false)
+    if (!res.ok) {
+      setError(res.message)
+      return
+    }
+    setDupGroups(res.data)
+    setNotice(res.data.length > 0 ? `发现 ${res.data.length} 组疑似重复题目` : '未发现重复题目')
+  }
+
+  async function removeDuplicateGroup(group) {
+    const keep = group.items[0]
+    const removeIds = group.items.slice(1).map((item) => item.id)
+    setDupBusy(true)
+    const res = await window.api.questions.removeDuplicates({ keepId: keep.id, removeIds })
+    setDupBusy(false)
+    if (!res.ok) {
+      setError(res.message)
+      return
+    }
+    setDupGroups((prev) => (prev ? prev.filter((item) => item.id !== group.id) : prev))
+    setNotice(`已删除 ${res.data.removed} 道重复题，保留「${keep.title}」`)
+    refresh()
+    loadTags()
+  }
+
+  async function scorePageQuality() {
+    if (data.items.length === 0) return
+    setQualityBusy(true)
+    setError('')
+    const res = await window.api.questions.scoreQuality({
+      questionIds: data.items.map((question) => question.id)
+    })
+    setQualityBusy(false)
+    if (!res.ok) {
+      setError(res.message)
+      return
+    }
+    setNotice(`已完成 ${res.data.length} 道题的质量评分`)
+    refresh()
+  }
+
   const totalPages = Math.max(1, Math.ceil(data.total / PAGE_SIZE))
 
   return (
@@ -327,6 +384,16 @@ export default function Bank() {
             <button className="btn" onClick={exportQuestions} disabled={busy}>
               导出 JSON
             </button>
+            <button className="btn" onClick={scanDuplicates} disabled={dupBusy}>
+              {dupBusy ? '扫描中…' : '扫描重复题'}
+            </button>
+            <button
+              className="btn"
+              onClick={scorePageQuality}
+              disabled={qualityBusy || loading}
+            >
+              {qualityBusy ? '评分中…' : 'AI 质量评分（本页）'}
+            </button>
             <NavLink className="btn" to="/generate">
               AI 出题
             </NavLink>
@@ -334,6 +401,53 @@ export default function Bank() {
         </aside>
 
         <section className="bank-main">
+          {dupGroups && (
+            <div className="card">
+              <div className="card-head">
+                <h2>重复题检查</h2>
+                <span className="tag">{dupGroups.length} 组</span>
+              </div>
+              {dupGroups.length === 0 ? (
+                <p className="hint">当前题库没有发现标题或题干高度相似的题目。</p>
+              ) : (
+                dupGroups.map((group) => (
+                  <div key={group.id} className="dup-group">
+                    <p className="hint">
+                      第 {group.id} 组 · {group.similarity}% 相似 · 共 {group.items.length} 道
+                    </p>
+                    <ul className="q-list">
+                      {group.items.map((item, index) => (
+                        <li key={item.id} className="q-item">
+                          <div className="q-head">
+                            <span className="q-title">{item.title}</span>
+                            <span className="tags">
+                              <span className="tag">{index === 0 ? '保留' : '将删除'}</span>
+                              <span className="tag">{item.status === 'draft' ? '草稿' : '正式'}</span>
+                            </span>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                    <div className="actions">
+                      <button
+                        className="btn primary"
+                        onClick={() => removeDuplicateGroup(group)}
+                        disabled={dupBusy}
+                      >
+                        保留第 1 条并删除其余
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+              <div className="actions">
+                <button className="btn ghost" onClick={() => setDupGroups(null)}>
+                  关闭
+                </button>
+              </div>
+            </div>
+          )}
+
           {importPreview && (
             <div className="card">
               <div className="card-head">
@@ -390,6 +504,14 @@ export default function Bank() {
                       <span className="tag">{DIFFICULTY_LABELS[question.difficulty]}</span>
                       {question.status === 'draft' && <span className="tag accent">草稿</span>}
                       {question.source === 'ai' && <span className="tag">AI</span>}
+                      {question.quality_score != null && (
+                        <span
+                          className="tag accent"
+                          title={parseQuality(question.quality_detail)?.comment || 'AI 质量评分'}
+                        >
+                          质量 {question.quality_score}
+                        </span>
+                      )}
                       {question.tags.map((tag) => (
                         <span key={tag} className="tag">
                           {tag}
@@ -407,6 +529,10 @@ export default function Bank() {
                 </div>
 
                 <p className="q-body">{question.content}</p>
+
+                {parseQuality(question.quality_detail)?.comment && (
+                  <p className="hint">AI 点评：{parseQuality(question.quality_detail).comment}</p>
+                )}
 
                 <div className="actions">
                   <button className="btn ghost" onClick={() => openEdit(question)}>

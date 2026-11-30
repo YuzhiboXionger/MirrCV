@@ -73,5 +73,34 @@ export const MIGRATIONS = [
         CREATE INDEX idx_questions_status ON questions(status);
       `)
     }
+  },
+  {
+    version: 3,
+    name: 'quality-templates-plans',
+    up(conn) {
+      // 质量评分是题库的附加信息，题目被删除时一并消失，不需要单独表
+      conn.exec(`
+        ALTER TABLE questions ADD COLUMN quality_score REAL;
+        ALTER TABLE questions ADD COLUMN quality_detail TEXT;
+        ALTER TABLE questions ADD COLUMN quality_model TEXT;
+
+        CREATE TABLE paper_templates (
+          id         INTEGER PRIMARY KEY AUTOINCREMENT,
+          name       TEXT NOT NULL,
+          config     TEXT NOT NULL,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+
+        CREATE TABLE review_plans (
+          id         INTEGER PRIMARY KEY AUTOINCREMENT,
+          name       TEXT NOT NULL,
+          tag        TEXT,
+          days       TEXT NOT NULL,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+      `)
+    }
   }
 ]

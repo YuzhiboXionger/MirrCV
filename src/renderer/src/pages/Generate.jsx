@@ -12,6 +12,8 @@ const DIFFICULTY_LABELS = { 1: '简单', 2: '中等', 3: '困难' }
 
 export default function Generate() {
   const [settings, setSettings] = useState(null)
+  const [mode, setMode] = useState('position')
+  const [jd, setJd] = useState({ text: '', fileName: '', truncated: false })
   const [form, setForm] = useState({
     position: '',
     stack: '',
@@ -27,6 +29,7 @@ export default function Generate() {
   const [notice, setNotice] = useState('')
 
   const requestRef = useRef('')
+  const modeRef = useRef('position')
   const streamRef = useRef(null)
 
   useEffect(() => {
@@ -84,8 +87,12 @@ export default function Generate() {
   }
 
   async function start() {
-    if (!form.position.trim()) {
+    if (mode === 'position' && !form.position.trim()) {
       setError('请先填写目标岗位')
+      return
+    }
+    if (mode === 'jd' && jd.text.trim().length < 20) {
+      setError('请粘贴至少 20 个字的 JD 文本')
       return
     }
     if (form.types.length === 0) {
@@ -100,17 +107,29 @@ export default function Generate() {
 
     const requestId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
     requestRef.current = requestId
+    modeRef.current = mode
     setRunning(true)
 
-    const res = await window.api.ai.generate({
+    const common = {
       requestId,
       provider: settings?.defaultProvider,
-      position: form.position.trim(),
-      stack: form.stack.trim(),
       types: form.types,
       count: Number(form.count),
       difficulty: form.difficulty || undefined
-    })
+    }
+
+    const res =
+      mode === 'jd'
+        ? await window.api.ai.generateFromJd({
+            ...common,
+            jdText: jd.text.trim(),
+            position: form.position.trim()
+          })
+        : await window.api.ai.generate({
+            ...common,
+            position: form.position.trim(),
+            stack: form.stack.trim()
+          })
 
     if (!res.ok && requestRef.current === requestId) {
       requestRef.current = ''
@@ -120,7 +139,28 @@ export default function Generate() {
   }
 
   async function cancel() {
-    if (requestRef.current) await window.api.ai.cancel(requestRef.current)
+    if (!requestRef.current) return
+    if (modeRef.current === 'jd') {
+      await window.api.ai.cancelJd(requestRef.current)
+      return
+    }
+    await window.api.ai.cancel(requestRef.current)
+  }
+
+  async function importJdFile() {
+    setError('')
+    const res = await window.api.ai.pickJdFile()
+    if (!res.ok) {
+      setError(res.message)
+      return
+    }
+    if (!res.data) return
+    setJd({ text: res.data.text, fileName: res.data.fileName, truncated: res.data.truncated })
+    setNotice(
+      res.data.truncated
+        ? `已读取 ${res.data.fileName}（内容较长，已截取前 20000 字）`
+        : `已读取 ${res.data.fileName}`
+    )
   }
 
   async function removeQuestion(id) {
@@ -169,26 +209,75 @@ export default function Generate() {
       <section className="card">
         <h2>生成参数</h2>
 
-        <div className="field-row">
-          <label className="field">
-            <span>目标岗位</span>
-            <input
-              value={form.position}
-              onChange={(e) => setForm((prev) => ({ ...prev, position: e.target.value }))}
-              placeholder="例如：Java 后端开发 / 前端工程师"
-              spellCheck={false}
-            />
-          </label>
-          <label className="field">
-            <span>技术栈 / 业务方向（可选）</span>
-            <input
-              value={form.stack}
-              onChange={(e) => setForm((prev) => ({ ...prev, stack: e.target.value }))}
-              placeholder="例如：Spring Boot、MySQL、分布式"
-              spellCheck={false}
-            />
-          </label>
+        <div className="actions">
+          <button
+            className={mode === 'position' ? 'btn primary' : 'btn'}
+            onClick={() => setMode('position')}
+            disabled={running}
+          >
+            按岗位出题
+          </button>
+          <button
+            className={mode === 'jd' ? 'btn primary' : 'btn'}
+            onClick={() => setMode('jd')}
+            disabled={running}
+          >
+            按 JD 出题
+          </button>
         </div>
+
+        {mode === 'jd' ? (
+          <>
+            <label className="field">
+              <span>岗位描述（JD）</span>
+              <textarea
+                rows={8}
+                value={jd.text}
+                onChange={(e) => setJd((prev) => ({ ...prev, text: e.target.value, fileName: '' }))}
+                placeholder="粘贴完整的岗位描述，AI 会先提炼考察点，再据此出题"
+              />
+            </label>
+
+            <div className="actions">
+              <button className="btn" onClick={importJdFile} disabled={running}>
+                从文件导入（txt / md）
+              </button>
+              {jd.fileName && <span className="tag">{jd.fileName}</span>}
+              <span className="hint">也可以直接粘贴，内容只在点击生成时发送给 AI。</span>
+            </div>
+
+            <label className="field">
+              <span>目标岗位（可选，用于标题）</span>
+              <input
+                value={form.position}
+                onChange={(e) => setForm((prev) => ({ ...prev, position: e.target.value }))}
+                placeholder="例如：Java 后端开发"
+                spellCheck={false}
+              />
+            </label>
+          </>
+        ) : (
+          <div className="field-row">
+            <label className="field">
+              <span>目标岗位</span>
+              <input
+                value={form.position}
+                onChange={(e) => setForm((prev) => ({ ...prev, position: e.target.value }))}
+                placeholder="例如：Java 后端开发 / 前端工程师"
+                spellCheck={false}
+              />
+            </label>
+            <label className="field">
+              <span>技术栈 / 业务方向（可选）</span>
+              <input
+                value={form.stack}
+                onChange={(e) => setForm((prev) => ({ ...prev, stack: e.target.value }))}
+                placeholder="例如：Spring Boot、MySQL、分布式"
+                spellCheck={false}
+              />
+            </label>
+          </div>
+        )}
 
         <label className="field">
           <span>题型</span>

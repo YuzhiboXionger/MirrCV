@@ -1578,3 +1578,37 @@ a.btn {
   }
 }
 
+/* v1.0 · 题库整理 */
+.dup-group {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+}
+
+/* v1.0 · 卷模板与复习计划 */
+.plan {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--border);
+}
+
+.plan:first-of-type {
+  margin-top: 12px;
+}
+
+.plan .card-head h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 15px;
+  color: var(--text);
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.plan-day .q-title {
+  font-variant-numeric: tabular-nums;
+}
+
+

@@ -2,7 +2,8 @@ import { z } from 'zod'
 import { saveSelfReview } from '../db/repositories/session-items'
 import { recomputeTotalScore } from '../db/repositories/sessions'
 import { scoreItem, summarizeSession } from '../services/review'
-import { handle } from './respond'
+import { exportReport } from '../services/report'
+import { handle, handleWithEvent } from './respond'
 
 const selfSchema = z.object({
   itemId: z.number().int().positive(),
@@ -20,6 +21,11 @@ const summarySchema = z.object({
   provider: z.enum(['deepseek', 'doubao']).optional()
 })
 
+const exportSchema = z.object({
+  sessionId: z.number().int().positive(),
+  format: z.enum(['markdown', 'pdf'])
+})
+
 export function registerReviewIpc() {
   handle('review:saveSelf', selfSchema, ({ itemId, ...patch }) => {
     const item = saveSelfReview(itemId, patch)
@@ -34,4 +40,6 @@ export function registerReviewIpc() {
   handle('review:scoreItem', scoreSchema, (input) => scoreItem(input))
 
   handle('review:summarize', summarySchema, (input) => summarizeSession(input))
+
+  handleWithEvent('review:export', exportSchema, (event, input) => exportReport(event, input))
 }

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { transaction } from '../db'
 import {
   countQuestions,
   createQuestion,
@@ -11,6 +12,7 @@ import {
   updateQuestion
 } from '../db/repositories/questions'
 import { commitImport, exportQuestions, previewImport } from '../services/question-io'
+import { findDuplicates, scoreQuestions } from '../services/question-quality'
 import { handle, handleWithEvent } from './respond'
 
 const questionInput = z.object({
@@ -53,6 +55,16 @@ const commitImportSchema = z.object({
   onConflict: z.enum(['skip', 'overwrite'])
 })
 
+const qualitySchema = z.object({
+  questionIds: z.array(z.number().int().positive()).min(1, '请选择题库题目').max(20),
+  provider: z.enum(['deepseek', 'doubao']).optional()
+})
+
+const removeDuplicatesSchema = z.object({
+  keepId: z.number().int().positive(),
+  removeIds: z.array(z.number().int().positive()).min(1).max(50)
+})
+
 export function registerQuestionIpc() {
   handle('questions:list', listSchema, (input) => {
     const filters = input || {}
@@ -81,4 +93,17 @@ export function registerQuestionIpc() {
   handle('questions:importCommit', commitImportSchema, (input) => commitImport(input))
 
   handleWithEvent('questions:export', null, (event) => exportQuestions(event))
+
+  handle('questions:findDuplicates', null, () => findDuplicates())
+
+  handle('questions:scoreQuality', qualitySchema, (input) => scoreQuestions(input))
+
+  handle('questions:removeDuplicates', removeDuplicatesSchema, ({ keepId, removeIds }) => {
+    const ids = [...new Set(removeIds)].filter((id) => id !== keepId)
+    if (ids.length === 0) return { removed: 0 }
+    transaction(() => {
+      ids.forEach((id) => deleteQuestion(id))
+    })
+    return { removed: ids.length }
+  })
 }

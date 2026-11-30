@@ -182,6 +182,23 @@ export function pickRandomQuestions({ count = 5, type, difficulty, tag } = {}) {
     .map(rowToQuestion)
 }
 
+/** 按 id 批量取题，保持传入顺序；不存在的 id 直接忽略 */
+export function listQuestionsByIds(ids = []) {
+  if (ids.length === 0) return []
+  const placeholders = ids.map(() => '?').join(', ')
+  const rows = getDb().prepare(`SELECT * FROM questions WHERE id IN (${placeholders})`).all(...ids)
+  const map = new Map(rows.map((row) => [row.id, rowToQuestion(row)]))
+  return ids.map((id) => map.get(id)).filter(Boolean)
+}
+
+/** 写入 AI 质量评分；重评时整体覆盖并同步模型名 */
+export function saveQualityScore(id, { score, detail, model }) {
+  getDb()
+    .prepare('UPDATE questions SET quality_score = ?, quality_detail = ?, quality_model = ?, updated_at = ? WHERE id = ?')
+    .run(score ?? null, detail ?? null, model ?? null, new Date().toISOString(), id)
+  return getQuestion(id)
+}
+
 /** 导出与判重需要的全量数据，避免分页限制影响导出结果 */
 export function listAllQuestions() {
   return getDb()

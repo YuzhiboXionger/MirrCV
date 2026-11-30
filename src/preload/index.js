@@ -20,6 +20,9 @@ contextBridge.exposeInMainWorld('api', {
     testConnection: (payload) => ipcRenderer.invoke('ai:testConnection', payload),
     generate: (payload) => ipcRenderer.invoke('ai:generate', payload),
     cancel: (requestId) => ipcRenderer.invoke('ai:cancel', { requestId }),
+    generateFromJd: (payload) => ipcRenderer.invoke('ai:generateFromJd', payload),
+    cancelJd: (requestId) => ipcRenderer.invoke('ai:cancelJd', { requestId }),
+    pickJdFile: () => ipcRenderer.invoke('ai:pickJdFile'),
     followup: (payload) => ipcRenderer.invoke('ai:followup', payload),
     cancelFollowup: (requestId) => ipcRenderer.invoke('ai:followupCancel', { requestId }),
     // 返回取消订阅函数，避免组件反复挂载后事件泄漏
@@ -53,7 +56,10 @@ contextBridge.exposeInMainWorld('api', {
     tags: () => ipcRenderer.invoke('questions:tags'),
     importPreview: () => ipcRenderer.invoke('questions:importPreview'),
     importCommit: (payload) => ipcRenderer.invoke('questions:importCommit', payload),
-    exportFile: () => ipcRenderer.invoke('questions:export')
+    exportFile: () => ipcRenderer.invoke('questions:export'),
+    findDuplicates: () => ipcRenderer.invoke('questions:findDuplicates'),
+    scoreQuality: (payload) => ipcRenderer.invoke('questions:scoreQuality', payload),
+    removeDuplicates: (payload) => ipcRenderer.invoke('questions:removeDuplicates', payload)
   },
   sessions: {
     compose: (payload) => ipcRenderer.invoke('sessions:compose', payload),
@@ -68,7 +74,19 @@ contextBridge.exposeInMainWorld('api', {
   review: {
     saveSelf: (payload) => ipcRenderer.invoke('review:saveSelf', payload),
     scoreItem: (payload) => ipcRenderer.invoke('review:scoreItem', payload),
-    summarize: (payload) => ipcRenderer.invoke('review:summarize', payload)
+    summarize: (payload) => ipcRenderer.invoke('review:summarize', payload),
+    exportReport: (payload) => ipcRenderer.invoke('review:export', payload)
+  },
+  templates: {
+    list: () => ipcRenderer.invoke('templates:list'),
+    create: (payload) => ipcRenderer.invoke('templates:create', payload),
+    remove: (id) => ipcRenderer.invoke('templates:remove', { id })
+  },
+  plans: {
+    list: () => ipcRenderer.invoke('plans:list'),
+    create: (payload) => ipcRenderer.invoke('plans:create', payload),
+    remove: (id) => ipcRenderer.invoke('plans:remove', { id }),
+    setDayDone: (id, date, done) => ipcRenderer.invoke('plans:setDayDone', { id, date, done })
   },
   stats: {
     overview: (range) => ipcRenderer.invoke('stats:overview', { range })

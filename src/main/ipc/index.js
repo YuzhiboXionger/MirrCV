@@ -6,6 +6,7 @@ import { getLogDir, writeLog } from '../logger'
 import { clearSecret, getSecretStatus, setSecret } from '../secure-store'
 import { registerAiIpc } from './ai'
 import { registerBackupIpc } from './backup'
+import { registerPlanIpc } from './plans'
 import { registerQuestionIpc } from './questions'
 import { registerReviewIpc } from './review'
 import { registerSessionIpc } from './sessions'
@@ -92,4 +93,5 @@ export function registerIpc() {
   registerVoiceIpc()
   registerStatsIpc()
   registerBackupIpc()
+  registerPlanIpc()
 }
