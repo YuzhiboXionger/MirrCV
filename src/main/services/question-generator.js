@@ -7,7 +7,7 @@ import { logAiUsage } from '../ai/usage'
 /** requestId -> AbortController，支持前端中途取消 */
 const running = new Map()
 
-const questionSchema = z.object({
+export const questionSchema = z.object({
   title: z.string().trim().min(1).max(120),
   // 模型偶尔会给中文类型名，允许回落而不是整条丢弃
   type: z.enum(['technical', 'behavioral', 'general']).catch('general'),

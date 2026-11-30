@@ -20,6 +20,8 @@ contextBridge.exposeInMainWorld('api', {
     testConnection: (payload) => ipcRenderer.invoke('ai:testConnection', payload),
     generate: (payload) => ipcRenderer.invoke('ai:generate', payload),
     cancel: (requestId) => ipcRenderer.invoke('ai:cancel', { requestId }),
+    followup: (payload) => ipcRenderer.invoke('ai:followup', payload),
+    cancelFollowup: (requestId) => ipcRenderer.invoke('ai:followupCancel', { requestId }),
     // 返回取消订阅函数，避免组件反复挂载后事件泄漏
     onEvent: (callback) => {
       const listener = (_event, payload) => callback(payload)
@@ -39,5 +41,14 @@ contextBridge.exposeInMainWorld('api', {
     importPreview: () => ipcRenderer.invoke('questions:importPreview'),
     importCommit: (payload) => ipcRenderer.invoke('questions:importCommit', payload),
     exportFile: () => ipcRenderer.invoke('questions:export')
+  },
+  sessions: {
+    compose: (payload) => ipcRenderer.invoke('sessions:compose', payload),
+    current: () => ipcRenderer.invoke('sessions:current'),
+    get: (id) => ipcRenderer.invoke('sessions:get', { id }),
+    saveAnswer: (payload) => ipcRenderer.invoke('sessions:saveAnswer', payload),
+    finish: (id) => ipcRenderer.invoke('sessions:finish', { id }),
+    setTimer: (id, enabled) => ipcRenderer.invoke('sessions:setTimer', { id, enabled }),
+    list: (payload) => ipcRenderer.invoke('sessions:list', payload)
   }
 })

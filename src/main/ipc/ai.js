@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { getProvider, testProviderConnection } from '../ai'
 import { cancelGeneration, startGeneration } from '../services/question-generator'
+import { cancelFollowup, startFollowup } from '../services/followup'
 import { handle, handleWithEvent } from './respond'
 
 const testSchema = z.object({
@@ -22,6 +23,19 @@ const generateSchema = z.object({
 
 const cancelSchema = z.object({ requestId: z.string().min(1).max(80) })
 
+const followupSchema = z.object({
+  requestId: z.string().min(1).max(80),
+  provider: z.enum(['deepseek', 'doubao']).optional(),
+  question: z.object({
+    title: z.string().max(200).optional().default(''),
+    content: z.string().trim().min(1).max(20000),
+    reference_answer: z.string().max(20000).optional().default(''),
+    followups: z.array(z.string().max(1000)).max(20).optional().default([])
+  }),
+  answer: z.string().max(50000).optional().default(''),
+  asked: z.array(z.string().max(1000)).max(10).optional().default([])
+})
+
 export function registerAiIpc() {
   handle('ai:testConnection', testSchema, (input) => testProviderConnection(input))
 
@@ -39,4 +53,18 @@ export function registerAiIpc() {
   })
 
   handle('ai:cancel', cancelSchema, ({ requestId }) => ({ cancelled: cancelGeneration(requestId) }))
+
+  handleWithEvent('ai:followup', followupSchema, async (event, input) => {
+    const provider = await getProvider(input.provider)
+    startFollowup({
+      provider,
+      input,
+      emit: (payload) => {
+        if (!event.sender.isDestroyed()) event.sender.send('ai:event', payload)
+      }
+    })
+    return { requestId: input.requestId }
+  })
+
+  handle('ai:followupCancel', cancelSchema, ({ requestId }) => ({ cancelled: cancelFollowup(requestId) }))
 }

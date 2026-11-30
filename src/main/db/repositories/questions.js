@@ -160,6 +160,28 @@ export function listTags() {
     .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag))
 }
 
+/** 随机抽题：只取正式题目，可按类型 / 难度 / 标签过滤 */
+export function pickRandomQuestions({ count = 5, type, difficulty, tag } = {}) {
+  const clauses = ["status = 'active'"]
+  const params = []
+  if (type) {
+    clauses.push('type = ?')
+    params.push(type)
+  }
+  if (difficulty) {
+    clauses.push('difficulty = ?')
+    params.push(difficulty)
+  }
+  if (tag) {
+    clauses.push('tags LIKE ?')
+    params.push(`%"${tag}"%`)
+  }
+  return getDb()
+    .prepare(`SELECT * FROM questions WHERE ${clauses.join(' AND ')} ORDER BY RANDOM() LIMIT ?`)
+    .all(...params, count)
+    .map(rowToQuestion)
+}
+
 /** 导出与判重需要的全量数据，避免分页限制影响导出结果 */
 export function listAllQuestions() {
   return getDb()

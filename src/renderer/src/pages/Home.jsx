@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 
 const SECURITY_ITEMS = [
   { key: 'contextIsolation', label: 'contextIsolation' },
@@ -10,6 +11,7 @@ export default function Home() {
   const [info, setInfo] = useState(null)
   const [latencyMs, setLatencyMs] = useState(null)
   const [error, setError] = useState('')
+  const [current, setCurrent] = useState(null)
 
   useEffect(() => {
     if (!window.api) {
@@ -25,14 +27,37 @@ export default function Home() {
         setLatencyMs(Math.round(performance.now() - startedAt))
       })
       .catch((err) => setError(err?.message || String(err)))
+
+    window.api.sessions.current().then((res) => {
+      if (res.ok) setCurrent(res.data)
+    })
   }, [])
 
   return (
     <main className="page">
       <header className="header">
         <h1>MirrCV</h1>
-        <p className="subtitle">v0.4 · 题库</p>
+        <p className="subtitle">v0.5 · 面试流程</p>
       </header>
+
+      {current && (
+        <section className="card resume-card">
+          <div className="card-head">
+            <h2>继续上次面试</h2>
+            <span className="tag accent">进行中</span>
+          </div>
+          <p className="q-title">{current.title}</p>
+          <p className="hint">
+            已答 {current.items?.filter((item) => item.answer_text?.trim()).length || 0} /{' '}
+            {current.items?.length || 0} 题
+          </p>
+          <div className="actions">
+            <Link className="btn primary" to={`/interview/${current.id}`}>
+              继续作答
+            </Link>
+          </div>
+        </section>
+      )}
 
       {error && <p className="error">IPC 调用失败：{error}</p>}
 

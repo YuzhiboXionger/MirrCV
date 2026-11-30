@@ -569,3 +569,418 @@ a.btn {
   border-left: 1px solid var(--border);
 }
 
+/* 面试 · 组卷与历史 */
+.page > .card {
+  margin-top: 16px;
+}
+
+.chip {
+  background: var(--surface);
+  font: inherit;
+  color: var(--text);
+}
+
+.chip:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.mode-row {
+  margin-top: 12px;
+}
+
+.manual-picker {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+}
+
+.pick-list {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  max-height: 320px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.pick-item {
+  border-bottom: 1px solid var(--border);
+}
+
+.pick-item:last-child {
+  border-bottom: none;
+}
+
+.pick-item label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  cursor: pointer;
+}
+
+.pick-item label input {
+  margin-top: 3px;
+}
+
+.pick-item.checked {
+  background: var(--bg);
+}
+
+.pick-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pick-text strong {
+  font-weight: 500;
+}
+
+.pick-text em {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-style: normal;
+}
+
+.session-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.session-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-top: 1px dashed var(--border);
+}
+
+.session-item:first-child {
+  border-top: none;
+}
+
+.session-main {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.session-side {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+/* 面试 · 作答页 */
+.interview-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  justify-content: space-between;
+}
+
+.top-left,
+.top-meta,
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.top-meta {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.progress {
+  font-weight: 500;
+  color: var(--text);
+}
+
+.clock {
+  font-family: 'Cascadia Code', 'Consolas', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.mini-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.interview-grid {
+  display: grid;
+  grid-template-columns: 380px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  margin-top: 16px;
+}
+
+.interview-side .card + .card {
+  margin-top: 16px;
+}
+
+.question-nav {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.question-nav li + li {
+  margin-top: 4px;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.nav-item:hover {
+  background: var(--bg);
+}
+
+.nav-item.active {
+  border-color: var(--accent);
+  background: var(--bg);
+}
+
+.q-no {
+  width: 20px;
+  flex-shrink: 0;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.q-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.q-state {
+  flex-shrink: 0;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.nav-item.answered .q-state {
+  color: var(--ok);
+}
+
+.nav-item.skipped .q-state {
+  color: var(--bad);
+}
+
+.question-content {
+  margin-top: 10px;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.question-tags {
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+
+.followup-block {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+}
+
+.followup-block h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.followup-block .card-head {
+  margin-bottom: 8px;
+}
+
+.followup-block .card-head h3 {
+  margin: 0;
+}
+
+.followup-preset {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.followup-item {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  font-size: 12px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.followup-item.streaming {
+  border-style: dashed;
+  border-color: var(--accent);
+}
+
+.interview-main {
+  min-height: 520px;
+}
+
+.segmented {
+  display: inline-flex;
+}
+
+.seg {
+  padding: 4px 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.seg:first-child {
+  border-radius: 8px 0 0 8px;
+}
+
+.seg:last-child {
+  border-radius: 0 8px 8px 0;
+}
+
+.seg + .seg {
+  border-left: none;
+}
+
+.seg.active {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+.answer-input {
+  display: block;
+  width: 100%;
+  min-height: 440px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  line-height: 1.7;
+  resize: vertical;
+}
+
+.answer-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.answer-preview {
+  min-height: 440px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  overflow-y: auto;
+}
+
+.answer-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.answer-foot .hint {
+  margin: 0;
+}
+
+/* Markdown 渲染 */
+.markdown {
+  line-height: 1.7;
+  font-size: 14px;
+  word-break: break-word;
+}
+
+.markdown p {
+  margin: 0 0 8px;
+}
+
+.markdown h2 {
+  margin: 16px 0 8px;
+  font-size: 18px;
+}
+
+.markdown h3 {
+  margin: 14px 0 6px;
+  font-size: 16px;
+}
+
+.markdown h4 {
+  margin: 12px 0 6px;
+  font-size: 14px;
+}
+
+.markdown ul,
+.markdown ol {
+  margin: 0 0 8px;
+  padding-left: 22px;
+}
+
+.markdown code {
+  padding: 1px 5px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  font-family: 'Cascadia Code', 'Consolas', monospace;
+  font-size: 12px;
+}
+
+.markdown pre {
+  margin: 0 0 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  overflow: auto;
+}
+
+.markdown pre code {
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+
