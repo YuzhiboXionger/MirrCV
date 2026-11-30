@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { formatDateTime, formatDuration } from '../lib/format'
 import { renderMarkdown } from '../lib/markdown'
+import { VoiceRecorder } from '../lib/audio-recorder'
 
 const TYPE_LABELS = { technical: '技术', behavioral: '行为', general: '通用' }
 const DIFFICULTY_LABELS = { 1: '简单', 2: '中等', 3: '困难' }
@@ -29,15 +30,26 @@ export default function InterviewRoom() {
   const [followupRunning, setFollowupRunning] = useState(null)
   const [followupError, setFollowupError] = useState('')
 
+  const [voiceStatus, setVoiceStatus] = useState('idle')
+  const [voiceLevel, setVoiceLevel] = useState(0)
+  const [voiceError, setVoiceError] = useState('')
+
   const answersRef = useRef({})
   const durationsRef = useRef({})
+  const answerModesRef = useRef({})
   const activeItemRef = useRef(null)
   const saveTimerRef = useRef(null)
   const followupRef = useRef({ itemId: null, requestId: '' })
 
+  const recorderRef = useRef(null)
+  const voiceTimeoutRef = useRef(null)
+  const voiceRef = useRef({ requestId: '', itemId: null, base: '', definite: '', partial: '' })
+
   const readOnly = session ? session.status !== 'in_progress' : false
   const activeItem = session?.items?.[activeIndex] || null
   const aiEnabled = settings?.aiEnabled === 'true'
+  const voiceAvailable = settings?.voiceEnabled === 'true'
+  const voiceActive = voiceStatus !== 'idle'
 
   useEffect(() => {
     let alive = true
@@ -63,9 +75,11 @@ export default function InterviewRoom() {
       const data = sessionRes.data
       const initialAnswers = {}
       const initialDurations = {}
+      const initialModes = {}
       data.items.forEach((item) => {
         initialAnswers[item.id] = item.answer_text || ''
         initialDurations[item.id] = item.duration_sec || 0
+        initialModes[item.id] = item.answer_mode || 'keyboard'
       })
 
       setSession(data)
@@ -73,6 +87,7 @@ export default function InterviewRoom() {
       answersRef.current = initialAnswers
       setDurations(initialDurations)
       durationsRef.current = initialDurations
+      answerModesRef.current = initialModes
       if (settingsRes.ok) setSettings(settingsRes.data.settings)
 
       const firstUnanswered = data.items.findIndex((item) => !item.answer_text?.trim())
@@ -103,6 +118,7 @@ export default function InterviewRoom() {
         window.api.sessions.saveAnswer({
           itemId: activeItem.id,
           answerText: answersRef.current[activeItem.id] ?? '',
+          answerMode: answerModesRef.current[activeItem.id] || 'keyboard',
           durationSec: seconds
         })
       }
@@ -160,6 +176,7 @@ export default function InterviewRoom() {
       window.api.sessions.saveAnswer({
         itemId: item.id,
         answerText: answersRef.current[item.id] ?? '',
+        answerMode: answerModesRef.current[item.id] || 'keyboard',
         durationSec: durationsRef.current[item.id] ?? 0
       })
     }
@@ -170,6 +187,51 @@ export default function InterviewRoom() {
     return () => {
       if (followupRef.current.requestId) {
         window.api.ai.cancelFollowup(followupRef.current.requestId)
+      }
+    }
+  }, [])
+
+  // 语音识别流式事件；只处理当前 requestId
+  useEffect(() => {
+    if (!window.api?.voice) return
+    const unsubscribe = window.api.voice.onEvent((payload) => {
+      if (!payload || payload.requestId !== voiceRef.current.requestId) return
+
+      if (payload.type === 'transcript') {
+        voiceRef.current.definite = payload.definite || ''
+        voiceRef.current.partial = payload.partial || ''
+        applyVoiceTranscript(payload.definite || '', payload.partial || '')
+        return
+      }
+
+      if (payload.type === 'done') {
+        finishVoice(payload.text || '')
+        return
+      }
+
+      if (payload.type === 'cancelled') {
+        resetVoice()
+        return
+      }
+
+      // error：保留已经识别出的文本并落库
+      setVoiceError(`${payload.message || '语音识别失败'}（已保留当前文本）`)
+      saveVoiceAnswer(voiceRef.current.itemId)
+      resetVoice()
+    })
+    return unsubscribe
+  }, [])
+
+  // 卸载时释放麦克风并关闭识别会话，避免后台继续占用
+  useEffect(() => {
+    return () => {
+      clearTimeout(voiceTimeoutRef.current)
+      if (recorderRef.current) {
+        recorderRef.current.stop()
+        recorderRef.current = null
+      }
+      if (voiceRef.current.requestId) {
+        window.api.voice.cancel(voiceRef.current.requestId)
       }
     }
   }, [])
@@ -186,7 +248,7 @@ export default function InterviewRoom() {
       itemId: target,
       answerText: answersRef.current[target] ?? '',
       durationSec: durationsRef.current[target] ?? 0,
-      answerMode: 'keyboard'
+      answerMode: answerModesRef.current[target] || 'keyboard'
     })
     if (res.ok) setSaveState('saved')
     else setError(res.message)
@@ -196,6 +258,7 @@ export default function InterviewRoom() {
     if (!activeItem || readOnly) return
     const next = { ...answersRef.current, [activeItem.id]: value }
     answersRef.current = next
+    answerModesRef.current[activeItem.id] = 'keyboard'
     setAnswers(next)
     setSaveState('saving')
 
@@ -205,13 +268,16 @@ export default function InterviewRoom() {
 
   async function switchTo(index) {
     if (index === activeIndex) return
+    if (voiceActive) await abortVoice()
     if (!readOnly) await flushSave()
     setPreview(false)
     setFollowupError('')
+    setVoiceError('')
     setActiveIndex(index)
   }
 
   async function leave() {
+    if (voiceActive) await abortVoice()
     if (!readOnly) await flushSave()
     navigate('/interview')
   }
@@ -235,6 +301,7 @@ export default function InterviewRoom() {
   async function finish() {
     if (!session) return
     setFinishing(true)
+    if (voiceActive) await abortVoice()
     if (followupRef.current.requestId) {
       await window.api.ai.cancelFollowup(followupRef.current.requestId)
     }
@@ -285,6 +352,151 @@ export default function InterviewRoom() {
   async function cancelFollowup() {
     if (!followupRunning) return
     await window.api.ai.cancelFollowup(followupRunning.requestId)
+  }
+
+  function resetVoice() {
+    clearTimeout(voiceTimeoutRef.current)
+    voiceTimeoutRef.current = null
+    if (recorderRef.current) {
+      recorderRef.current.stop()
+      recorderRef.current = null
+    }
+    voiceRef.current = { requestId: '', itemId: null, base: '', definite: '', partial: '' }
+    setVoiceStatus('idle')
+    setVoiceLevel(0)
+  }
+
+  function applyVoiceTranscript(definite, partial) {
+    const { itemId, base } = voiceRef.current
+    if (!itemId) return
+    const separator = base && !/\s$/.test(base) && (definite || partial) ? ' ' : ''
+    const text = `${base}${separator}${definite}${partial}`
+    const next = { ...answersRef.current, [itemId]: text }
+    answersRef.current = next
+    setAnswers(next)
+    setSaveState('saving')
+  }
+
+  function saveVoiceAnswer(itemId) {
+    const target = itemId || voiceRef.current.itemId
+    if (!target) return
+    if (voiceRef.current.definite || voiceRef.current.partial) {
+      answerModesRef.current[target] = 'voice'
+    }
+    window.api.sessions
+      .saveAnswer({
+        itemId: target,
+        answerText: answersRef.current[target] ?? '',
+        durationSec: durationsRef.current[target] ?? 0,
+        answerMode: answerModesRef.current[target] || 'keyboard'
+      })
+      .then((res) => {
+        if (res.ok) setSaveState('saved')
+        else setError(res.message)
+      })
+  }
+
+  function finishVoice(text) {
+    const itemId = voiceRef.current.itemId
+    if (text) applyVoiceTranscript(text, '')
+    saveVoiceAnswer(itemId)
+    resetVoice()
+  }
+
+  async function startVoice() {
+    if (readOnly || !activeItem || voiceActive || voiceRef.current.requestId) return
+    if (!voiceAvailable) {
+      setVoiceError('语音作答未开启，请到设置页开启并配置豆包语音')
+      return
+    }
+    if (!window.api?.voice) {
+      setVoiceError('当前版本未提供语音接口')
+      return
+    }
+
+    setVoiceError('')
+    setPreview(false)
+
+    const requestId = `asr-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`
+    voiceRef.current = {
+      requestId,
+      itemId: activeItem.id,
+      base: answersRef.current[activeItem.id] || '',
+      definite: '',
+      partial: ''
+    }
+    setVoiceStatus('connecting')
+    setVoiceLevel(0)
+
+    const res = await window.api.voice.start(requestId)
+    if (!res.ok) {
+      setVoiceError(res.message)
+      resetVoice()
+      return
+    }
+
+    const recorder = new VoiceRecorder({
+      onFrame: (buffer) => window.api.voice.audio(requestId, buffer),
+      onLevel: setVoiceLevel
+    })
+
+    try {
+      await recorder.start()
+    } catch (err) {
+      await window.api.voice.cancel(requestId)
+      setVoiceError(err.message)
+      resetVoice()
+      return
+    }
+
+    // 等待麦克风授权期间连接可能已被取消或超时
+    if (voiceRef.current.requestId !== requestId) {
+      await recorder.stop()
+      return
+    }
+
+    recorderRef.current = recorder
+    setVoiceStatus('listening')
+  }
+
+  async function stopVoice() {
+    if (voiceStatus !== 'listening') return
+    const requestId = voiceRef.current.requestId
+    if (!requestId) return
+
+    setVoiceStatus('finishing')
+    if (recorderRef.current) {
+      await recorderRef.current.stop()
+      recorderRef.current = null
+    }
+
+    const res = await window.api.voice.stop(requestId)
+    if (!res.ok) {
+      setVoiceError(res.message)
+      saveVoiceAnswer(voiceRef.current.itemId)
+      resetVoice()
+      return
+    }
+
+    clearTimeout(voiceTimeoutRef.current)
+    voiceTimeoutRef.current = setTimeout(() => {
+      if (voiceRef.current.requestId !== requestId) return
+      setVoiceError('语音识别收尾超时，已保留当前文本')
+      saveVoiceAnswer(voiceRef.current.itemId)
+      resetVoice()
+    }, 8000)
+  }
+
+  async function abortVoice() {
+    const requestId = voiceRef.current.requestId
+    if (!requestId) return
+    if (recorderRef.current) {
+      await recorderRef.current.stop()
+      recorderRef.current = null
+    }
+    await window.api.voice.cancel(requestId)
+    saveVoiceAnswer(voiceRef.current.itemId)
+    resetVoice()
   }
 
   if (loading) {
@@ -516,6 +728,47 @@ export default function InterviewRoom() {
             </div>
           </div>
 
+          {!readOnly && (
+            <div className="voice-bar">
+              <button
+                className={voiceStatus === 'listening' ? 'btn primary' : 'btn'}
+                onClick={voiceStatus === 'listening' ? stopVoice : startVoice}
+                disabled={
+                  voiceStatus === 'connecting' ||
+                  voiceStatus === 'finishing' ||
+                  (voiceStatus === 'idle' && !voiceAvailable)
+                }
+              >
+                {voiceStatus === 'connecting'
+                  ? '连接中…'
+                  : voiceStatus === 'listening'
+                    ? '停止语音'
+                    : voiceStatus === 'finishing'
+                      ? '识别收尾中…'
+                      : '语音作答'}
+              </button>
+
+              {voiceActive && (
+                <div className="mic-level">
+                  <span style={{ width: `${Math.round(voiceLevel * 100)}%` }} />
+                </div>
+              )}
+
+              <span className="hint">
+                {voiceStatus === 'listening'
+                  ? '正在聆听，识别结果会实时写入作答区'
+                  : voiceStatus === 'connecting'
+                    ? '正在连接语音识别…'
+                    : voiceStatus === 'finishing'
+                      ? '正在生成最终文本…'
+                      : voiceAvailable
+                        ? '音频只在内存中识别，不落盘'
+                        : '语音作答未开启，请到设置页开启并配置豆包语音'}
+              </span>
+            </div>
+          )}
+          {voiceError && <p className="feedback bad">{voiceError}</p>}
+
           {preview ? (
             <div
               className="markdown answer-preview"
@@ -527,8 +780,14 @@ export default function InterviewRoom() {
               value={answerText}
               onChange={(e) => changeAnswer(e.target.value)}
               onBlur={() => flushSave()}
-              readOnly={readOnly}
-              placeholder={readOnly ? '本题未作答' : '用键盘作答，支持 Markdown；输入后会自动保存'}
+              readOnly={readOnly || voiceActive}
+              placeholder={
+                readOnly
+                  ? '本题未作答'
+                  : voiceActive
+                    ? '语音识别中，停止后可编辑'
+                    : '用键盘作答，支持 Markdown；输入后会自动保存'
+              }
               spellCheck={false}
             />
           )}
@@ -539,11 +798,15 @@ export default function InterviewRoom() {
                 ? activeItem.answer_mode === 'skipped'
                   ? '本题已跳过'
                   : '已结束，只读回看'
-                : saveState === 'saving'
-                  ? '保存中…'
-                  : saveState === 'saved'
-                    ? '已自动保存'
-                    : '输入后 800ms 自动保存'}
+                : voiceStatus === 'listening'
+                  ? '语音识别中…'
+                  : voiceStatus === 'finishing'
+                    ? '识别收尾中…'
+                    : saveState === 'saving'
+                      ? '保存中…'
+                      : saveState === 'saved'
+                        ? '已自动保存'
+                        : '输入后 800ms 自动保存'}
             </span>
             <span className="hint">{answerText.length} 字</span>
           </div>

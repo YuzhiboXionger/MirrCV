@@ -13,7 +13,8 @@ export const DEFAULT_SETTINGS = {
   'deepseek.baseUrl': 'https://api.deepseek.com/v1',
   'deepseek.model': 'deepseek-chat',
   'doubao.baseUrl': 'https://ark.cn-beijing.volces.com/api/v3',
-  'doubao.model': ''
+  'doubao.model': '',
+  'doubao.asr.resourceId': 'volc.seedasr.sauc.duration'
 }
 
 export const SETTING_KEYS = Object.keys(DEFAULT_SETTINGS)

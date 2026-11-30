@@ -857,6 +857,35 @@ a.btn {
   min-height: 520px;
 }
 
+.voice-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.voice-bar .hint {
+  margin: 0;
+}
+
+.mic-level {
+  width: 120px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.mic-level span {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width 80ms linear;
+}
+
 .segmented {
   display: inline-flex;
 }

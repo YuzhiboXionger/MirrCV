@@ -7,6 +7,7 @@ import { registerAiIpc } from './ai'
 import { registerQuestionIpc } from './questions'
 import { registerReviewIpc } from './review'
 import { registerSessionIpc } from './sessions'
+import { registerVoiceIpc } from './voice'
 import { handle } from './respond'
 
 const SETTINGS = {
@@ -15,7 +16,7 @@ const SETTINGS = {
   sandbox: true
 }
 
-const providerSchema = z.object({ provider: z.enum(['deepseek', 'doubao']) })
+const providerSchema = z.object({ provider: z.enum(['deepseek', 'doubao', 'doubaoAsr']) })
 const settingSchema = z.object({
   key: z.string().min(1).max(64),
   value: z.string().max(4096)
@@ -72,4 +73,5 @@ export function registerIpc() {
   registerQuestionIpc()
   registerSessionIpc()
   registerReviewIpc()
+  registerVoiceIpc()
 }

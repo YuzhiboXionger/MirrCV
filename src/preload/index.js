@@ -29,6 +29,19 @@ contextBridge.exposeInMainWorld('api', {
       return () => ipcRenderer.removeListener('ai:event', listener)
     }
   },
+  voice: {
+    test: (payload) => ipcRenderer.invoke('voice:test', payload || {}),
+    start: (requestId) => ipcRenderer.invoke('voice:start', { requestId }),
+    // 音频帧单向发送，避免每 40ms 一次 invoke 的回包开销
+    audio: (requestId, chunk) => ipcRenderer.send('voice:audio', { requestId, chunk }),
+    stop: (requestId) => ipcRenderer.invoke('voice:stop', { requestId }),
+    cancel: (requestId) => ipcRenderer.invoke('voice:cancel', { requestId }),
+    onEvent: (callback) => {
+      const listener = (_event, payload) => callback(payload)
+      ipcRenderer.on('voice:event', listener)
+      return () => ipcRenderer.removeListener('voice:event', listener)
+    }
+  },
   questions: {
     list: (filter) => ipcRenderer.invoke('questions:list', filter),
     get: (id) => ipcRenderer.invoke('questions:get', { id }),

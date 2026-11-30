@@ -4,7 +4,7 @@ import react from '@vitejs/plugin-react'
 
 // 开发期 CSP：需要放开 Vite HMR 的 WebSocket 与 react-refresh 注入的内联脚本
 const DEV_CSP =
-  "default-src 'self'; script-src 'self' 'unsafe-inline'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' ws://localhost:* ws://127.0.0.1:*; object-src 'none'; base-uri 'none'"
+  "default-src 'self'; script-src 'self' 'unsafe-inline' blob:; worker-src 'self' blob:; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' ws://localhost:* ws://127.0.0.1:*; object-src 'none'; base-uri 'none'"
 
 /** dev 时用宽松 CSP 替换 index.html 里的生产 CSP，避免 HMR 被拦截 */
 const devCspPlugin = () => ({

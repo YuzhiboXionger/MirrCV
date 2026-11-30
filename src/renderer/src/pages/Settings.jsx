@@ -142,6 +142,128 @@ function SwitchRow({ label, description, checked, onChange }) {
   )
 }
 
+const ASR_RESOURCES = [
+  { value: 'volc.seedasr.sauc.duration', label: '豆包流式语音识别 2.0 · 小时版' },
+  { value: 'volc.seedasr.sauc.concurrent', label: '豆包流式语音识别 2.0 · 并发版' },
+  { value: 'volc.bigasr.sauc.duration', label: '豆包流式语音识别 1.0 · 小时版' },
+  { value: 'volc.bigasr.sauc.concurrent', label: '豆包流式语音识别 1.0 · 并发版' }
+]
+
+function VoiceCard({ settings, secret, onSecretChange }) {
+  const [resourceId, setResourceId] = useState(settings['doubao.asr.resourceId'] ?? ASR_RESOURCES[0].value)
+  const [apiKey, setApiKey] = useState('')
+  const [feedback, setFeedback] = useState(null)
+  const [busy, setBusy] = useState(false)
+
+  async function run(task, successText) {
+    setBusy(true)
+    setFeedback(null)
+    const res = await task()
+    setBusy(false)
+    setFeedback({ type: res.ok ? 'ok' : 'bad', text: res.ok ? successText : res.message })
+  }
+
+  const saveConfig = () =>
+    run(async () => {
+      const res = await window.api.settings.set('doubao.asr.resourceId', resourceId)
+      return res.ok ? { ok: true } : res
+    }, '语音配置已保存')
+
+  const testConnection = async () => {
+    setBusy(true)
+    setFeedback(null)
+    const res = await window.api.voice.test({ resourceId })
+    setBusy(false)
+    if (res.ok) {
+      setFeedback({
+        type: 'ok',
+        text: `连通正常 · 耗时 ${res.data.latencyMs} ms · ${res.data.resourceId}`
+      })
+    } else {
+      setFeedback({ type: 'bad', text: res.message })
+    }
+  }
+
+  const saveKey = () =>
+    run(async () => {
+      if (!apiKey.trim()) return { ok: false, message: '请先粘贴 API Key' }
+      const res = await window.api.secrets.set('doubaoAsr', apiKey.trim())
+      if (res.ok) {
+        onSecretChange(res.data)
+        setApiKey('')
+      }
+      return res
+    }, 'API Key 已加密保存')
+
+  const clearKey = () =>
+    run(async () => {
+      const res = await window.api.secrets.clear('doubaoAsr')
+      if (res.ok) onSecretChange(res.data)
+      return res
+    }, 'API Key 已清除')
+
+  return (
+    <section className="card">
+      <header className="card-head">
+        <h2>语音识别（豆包）</h2>
+        <span className={secret?.configured ? 'tag ok' : 'tag'}>
+          {secret?.configured ? `已配置 ${secret.masked}` : '未配置'}
+        </span>
+      </header>
+
+      <label className="field">
+        <span>模型版本 / 计费方式</span>
+        <select value={resourceId} onChange={(e) => setResourceId(e.target.value)}>
+          {ASR_RESOURCES.map((item) => (
+            <option key={item.value} value={item.value}>
+              {item.label}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      <div className="actions">
+        <button className="btn" onClick={saveConfig} disabled={busy}>
+          保存配置
+        </button>
+        <button className="btn" onClick={testConnection} disabled={busy || !secret?.configured}>
+          连接测试
+        </button>
+      </div>
+
+      <label className="field">
+        <span>API Key</span>
+        <input
+          type="password"
+          value={apiKey}
+          onChange={(e) => setApiKey(e.target.value)}
+          placeholder={secret?.configured ? '已保存，留空则不变' : '粘贴新版控制台「API Key 管理」中的 Key'}
+          spellCheck={false}
+          autoComplete="off"
+        />
+      </label>
+
+      <div className="actions">
+        <button className="btn primary" onClick={saveKey} disabled={busy || !apiKey.trim()}>
+          {secret?.configured ? '替换 API Key' : '保存 API Key'}
+        </button>
+        {secret?.configured && (
+          <button className="btn ghost" onClick={clearKey} disabled={busy}>
+            清除
+          </button>
+        )}
+      </div>
+
+      <p className="hint">
+        使用新版控制台 API Key 鉴权，接入豆包流式语音识别 2.0（bigmodel_async）。麦克风音频在内存中重采样为 16kHz /
+        16bit / 单声道后直接发送，不写任何音频文件；识别文本只保存最终结果。需先在上方打开「语音作答」开关。
+      </p>
+
+      {feedback && <p className={`feedback ${feedback.type}`}>{feedback.text}</p>}
+    </section>
+  )
+}
+
 export default function Settings() {
   const [settings, setSettings] = useState(null)
   const [secrets, setSecrets] = useState(null)
@@ -245,7 +367,7 @@ export default function Settings() {
           checked={settings.voiceEnabled === 'true'}
           onChange={(checked) => updateSetting('voiceEnabled', String(checked))}
         />
-        <p className="hint">AI 总开关在 v0.3 已生效：关闭后出题与连接测试都会被拦截；语音开关在 v0.7 生效。</p>
+        <p className="hint">AI 总开关关闭后出题、追问、评分都会被拦截；语音开关关闭后面试页不能启动语音作答。</p>
       </section>
 
       <div className="section-title">
@@ -262,6 +384,13 @@ export default function Settings() {
           onSecretChange={setSecrets}
         />
       ))}
+
+      <div className="section-title">
+        <h2>语音识别</h2>
+        <p className="hint">用于面试中的语音作答，与方舟模型 Key 分开配置；不配置时键盘作答不受影响。</p>
+      </div>
+
+      <VoiceCard settings={settings} secret={secrets.doubaoAsr} onSecretChange={setSecrets} />
     </main>
   )
 }

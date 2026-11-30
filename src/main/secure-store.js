@@ -9,7 +9,8 @@ import { join } from 'node:path'
  */
 
 const FILE_NAME = 'secrets.json'
-const PROVIDERS = ['deepseek', 'doubao']
+// doubaoAsr 单独放豆包语音的 API Key，与方舟模型 Key 分开管理
+const PROVIDERS = ['deepseek', 'doubao', 'doubaoAsr']
 
 function filePath() {
   return join(app.getPath('userData'), FILE_NAME)
