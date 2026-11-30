@@ -344,7 +344,8 @@ function BackupCard({ settings }) {
   }
 
   const dbReady = status?.dbReady !== false
-  const autoBackup = (settings?.autoBackup ?? status?.autoBackup) === 'true'
+  // 以备份状态里的实时值为准：settings 是页面加载时的快照，切换后会过期
+  const autoBackup = (status?.autoBackup ?? settings?.autoBackup) === 'true'
 
   return (
     <section className="card backup-card">
