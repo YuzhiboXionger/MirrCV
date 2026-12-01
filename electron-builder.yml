@@ -19,6 +19,17 @@ asar: true
 npmRebuild: false
 publish: null
 
+# 打包后剔除未使用的 Electron 二进制（dxcompiler / swiftshader），见 build/afterPack.js
+afterPack: build/afterPack.js
+
+# 只保留中文/英文语言包，其余 50+ 个 Chromium 语言包不打包
+electronLanguages:
+  - zh-CN
+  - en-US
+
+# NSIS 默认 normal，maximum 使用更大 LZMA 字典换取更小体积
+compression: maximum
+
 win:
   icon: build/icon.png
   target:
