@@ -8,6 +8,7 @@ import { registerAiIpc } from './ai'
 import { registerBackupIpc } from './backup'
 import { registerPlanIpc } from './plans'
 import { registerQuestionIpc } from './questions'
+import { registerResumeIpc } from './resume'
 import { registerReviewIpc } from './review'
 import { registerSessionIpc } from './sessions'
 import { registerStatsIpc } from './stats'
@@ -87,6 +88,7 @@ export function registerIpc() {
   })
 
   registerAiIpc()
+  registerResumeIpc()
   registerQuestionIpc()
   registerSessionIpc()
   registerReviewIpc()

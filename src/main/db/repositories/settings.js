@@ -10,6 +10,7 @@ export const DEFAULT_SETTINGS = {
   voiceEnabled: 'false',
   seedImported: 'false',
   guideSeen: 'false',
+  resumePrivacySeen: 'false',
   autoBackup: 'false',
   lastAutoBackupAt: '',
   defaultProvider: 'deepseek',

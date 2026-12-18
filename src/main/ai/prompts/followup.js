@@ -2,7 +2,7 @@
  * 追问 prompt：基于候选人当前回答，生成 1-2 个更深入的追问。
  * 只输出追问本身，方便渲染层直接展示。
  */
-export function buildFollowupMessages({ question, answer, asked = [] }) {
+export function buildFollowupMessages({ question, answer, asked = [], resumeSummary = '' }) {
   const system = [
     '你是一名经验丰富的面试官，正在一场模拟面试中针对候选人的回答继续追问。',
     '要求：',
@@ -20,6 +20,9 @@ export function buildFollowupMessages({ question, answer, asked = [] }) {
   }
   if (question.followups?.length) {
     lines.push(`预设追问（可参考，不必重复）：${question.followups.join('；')}`)
+  }
+  if (resumeSummary) {
+    lines.push(`候选人简历背景（可结合其经历追问，但不要逐条复述或泄露隐私）：\n${resumeSummary}`)
   }
   lines.push(`候选人回答：${answer?.trim() || '（候选人尚未作答）'}`)
   if (asked.length) {

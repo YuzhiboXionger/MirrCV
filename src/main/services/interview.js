@@ -5,6 +5,7 @@ import { logAiUsage } from '../ai/usage'
 import { getQuestion, pickRandomQuestions } from '../db/repositories/questions'
 import { createSession } from '../db/repositories/sessions'
 import { questionSchema } from './question-generator'
+import { getResumeContextSummary } from './resume'
 
 function createError(code, message) {
   const err = new Error(message)
@@ -48,7 +49,8 @@ async function composeFromAi(input) {
         stack: input.stack || '',
         types,
         count: input.count,
-        difficulty: input.difficulty
+        difficulty: input.difficulty,
+        resumeSummary: input.resumeSummary || ''
       }),
       schema: aiResponseSchema,
       temperature: 0.6
@@ -106,7 +108,7 @@ export async function composeSession(input) {
     })
     items = questions.map((question) => ({ question_id: question.id, snapshot: toSnapshot(question) }))
   } else if (input.mode === 'ai') {
-    const snapshots = await composeFromAi(input)
+    const snapshots = await composeFromAi({ ...input, resumeSummary: getResumeContextSummary(input.resumeId) })
     items = snapshots.map((snapshot) => ({ question_id: null, snapshot }))
   } else {
     throw createError('INVALID_ARGUMENT', `未知的组卷方式：${input.mode}`)
@@ -127,7 +129,8 @@ export async function composeSession(input) {
       tag: input.tag || null,
       position: input.position || null,
       stack: input.stack || null,
-      types: input.types || null
+      types: input.types || null,
+      resumeId: input.resumeId || null
     },
     items
   })

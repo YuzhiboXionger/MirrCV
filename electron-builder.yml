@@ -16,6 +16,9 @@ extraResources:
     to: seed-questions.json
 
 asar: true
+# pdfjs-dist 以 ESM 形式在主进程动态加载，解包到磁盘以保证打包后可靠加载
+asarUnpack:
+  - node_modules/pdfjs-dist/**
 npmRebuild: false
 publish: null
 

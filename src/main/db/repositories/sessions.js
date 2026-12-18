@@ -66,6 +66,16 @@ export function setTimerEnabled(id, enabled) {
   return rowToSession(getDb().prepare('SELECT * FROM sessions WHERE id = ?').get(id))
 }
 
+/** 记录本场面试的追问背景简历，null 表示不使用简历背景 */
+export function setSessionResume(id, resumeId) {
+  const row = getDb().prepare('SELECT config FROM sessions WHERE id = ?').get(id)
+  if (!row) return null
+  const config = parseConfig(row.config) || {}
+  config.resumeId = resumeId || null
+  getDb().prepare('UPDATE sessions SET config = ? WHERE id = ?').run(JSON.stringify(config), id)
+  return rowToSession(getDb().prepare('SELECT * FROM sessions WHERE id = ?').get(id))
+}
+
 /** 结束会话：空白作答标记为跳过，再落结束时间 */
 export function finishSession(id) {
   const now = new Date().toISOString()

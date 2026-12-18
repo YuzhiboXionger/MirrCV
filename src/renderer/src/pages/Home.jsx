@@ -37,7 +37,7 @@ export default function Home() {
     <main className="page">
       <header className="header">
         <h1>MirrCV</h1>
-        <p className="subtitle">v0.8 · 统计与备份</p>
+        <p className="subtitle">v{info?.appVersion || '1.0.0'} · 本地模拟面试</p>
       </header>
 
       {current && (

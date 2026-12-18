@@ -12,6 +12,8 @@ const DIFFICULTY_LABELS = { 1: '简单', 2: '中等', 3: '困难' }
 
 export default function Generate() {
   const [settings, setSettings] = useState(null)
+  const [resumes, setResumes] = useState([])
+  const [resumeId, setResumeId] = useState('')
   const [mode, setMode] = useState('position')
   const [jd, setJd] = useState({ text: '', fileName: '', truncated: false })
   const [form, setForm] = useState({
@@ -36,6 +38,9 @@ export default function Generate() {
     if (!window.api) return
     window.api.settings.load().then((res) => {
       if (res.ok) setSettings(res.data.settings)
+    })
+    window.api.resumes.list().then((res) => {
+      if (res.ok) setResumes(res.data)
     })
     refreshDrafts()
 
@@ -75,6 +80,23 @@ export default function Generate() {
   async function refreshDrafts() {
     const res = await window.api.questions.list({ source: 'ai', status: 'draft', limit: 30 })
     if (res.ok) setDrafts(res.data.items)
+  }
+
+  function selectResume(value) {
+    setResumeId(value)
+    if (!value) return
+    const resume = resumes.find((item) => String(item.id) === String(value))
+    if (!resume) return
+    const basic = resume.profile?.basic || {}
+    const skills = resume.profile?.skills || {}
+    const skillText = [...(skills.languages || []), ...(skills.frameworks || []), ...(skills.tools || [])]
+      .filter(Boolean)
+      .join('、')
+    setForm((prev) => ({
+      ...prev,
+      position: basic.targetRole || prev.position,
+      stack: skillText || prev.stack
+    }))
   }
 
   function toggleType(value) {
@@ -128,7 +150,8 @@ export default function Generate() {
         : await window.api.ai.generate({
             ...common,
             position: form.position.trim(),
-            stack: form.stack.trim()
+            stack: form.stack.trim(),
+            resumeId: resumeId ? Number(resumeId) : undefined
           })
 
     if (!res.ok && requestRef.current === requestId) {
@@ -257,7 +280,25 @@ export default function Generate() {
             </label>
           </>
         ) : (
-          <div className="field-row">
+          <>
+            {resumes.length > 0 && (
+              <label className="field">
+                <span>关联简历（可选，带入目标岗位与技能作为出题背景）</span>
+                <select
+                  value={resumeId}
+                  onChange={(e) => selectResume(e.target.value)}
+                  disabled={running}
+                >
+                  <option value="">不使用简历</option>
+                  {resumes.map((resume) => (
+                    <option key={resume.id} value={resume.id}>
+                      {resume.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <div className="field-row">
             <label className="field">
               <span>目标岗位</span>
               <input
@@ -276,7 +317,8 @@ export default function Generate() {
                 spellCheck={false}
               />
             </label>
-          </div>
+            </div>
+          </>
         )}
 
         <label className="field">

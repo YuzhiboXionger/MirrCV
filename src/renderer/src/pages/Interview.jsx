@@ -24,12 +24,14 @@ const EMPTY_FORM = {
   position: '',
   stack: '',
   types: ['technical'],
-  aiDifficulty: 0
+  aiDifficulty: 0,
+  resumeId: ''
 }
 
 export default function Interview() {
   const navigate = useNavigate()
   const [settings, setSettings] = useState(null)
+  const [resumes, setResumes] = useState([])
   const [tags, setTags] = useState([])
   const [bank, setBank] = useState({ items: [], total: 0 })
   const [keyword, setKeyword] = useState('')
@@ -47,6 +49,9 @@ export default function Interview() {
     })
     window.api.questions.tags().then((res) => {
       if (res.ok) setTags(res.data)
+    })
+    window.api.resumes.list().then((res) => {
+      if (res.ok) setResumes(res.data)
     })
     refreshCurrent()
     refreshHistory()
@@ -79,6 +84,29 @@ export default function Interview() {
 
   function updateForm(patch) {
     setForm((prev) => ({ ...prev, ...patch }))
+  }
+
+  function selectResume(value) {
+    if (!value) {
+      updateForm({ resumeId: '' })
+      return
+    }
+    const resume = resumes.find((item) => String(item.id) === String(value))
+    if (!resume) {
+      updateForm({ resumeId: '' })
+      return
+    }
+    const basic = resume.profile?.basic || {}
+    const skills = resume.profile?.skills || {}
+    const skillText = [...(skills.languages || []), ...(skills.frameworks || []), ...(skills.tools || [])]
+      .filter(Boolean)
+      .join('、')
+    setForm((prev) => ({
+      ...prev,
+      resumeId: value,
+      position: basic.targetRole || prev.position,
+      stack: skillText || prev.stack
+    }))
   }
 
   function toggleType(value) {
@@ -140,6 +168,7 @@ export default function Interview() {
       payload.position = form.position.trim()
       payload.stack = form.stack.trim()
       payload.types = form.types
+      if (form.resumeId) payload.resumeId = Number(form.resumeId)
       if (form.aiDifficulty) payload.difficulty = form.aiDifficulty
     }
 
@@ -339,6 +368,19 @@ export default function Interview() {
 
         {form.mode === 'ai' && (
           <>
+            {resumes.length > 0 && (
+              <label className="field">
+                <span>关联简历（可选，带入岗位与技能作为出题背景）</span>
+                <select value={form.resumeId} onChange={(e) => selectResume(e.target.value)}>
+                  <option value="">不使用简历</option>
+                  {resumes.map((resume) => (
+                    <option key={resume.id} value={resume.id}>
+                      {resume.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <div className="field-row">
               <label className="field">
                 <span>目标岗位</span>

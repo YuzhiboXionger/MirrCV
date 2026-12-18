@@ -13,6 +13,8 @@ export default function InterviewRoom() {
 
   const [session, setSession] = useState(null)
   const [settings, setSettings] = useState(null)
+  const [resumes, setResumes] = useState([])
+  const [followupResumeId, setFollowupResumeId] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -56,9 +58,10 @@ export default function InterviewRoom() {
 
     async function load() {
       setLoading(true)
-      const [sessionRes, settingsRes] = await Promise.all([
+      const [sessionRes, settingsRes, resumesRes] = await Promise.all([
         window.api.sessions.get(Number(id)),
-        window.api.settings.load()
+        window.api.settings.load(),
+        window.api.resumes.list()
       ])
       if (!alive) return
       setLoading(false)
@@ -89,6 +92,8 @@ export default function InterviewRoom() {
       durationsRef.current = initialDurations
       answerModesRef.current = initialModes
       if (settingsRes.ok) setSettings(settingsRes.data.settings)
+      if (resumesRes?.ok) setResumes(resumesRes.data)
+      setFollowupResumeId(data.config?.resumeId ? String(data.config.resumeId) : '')
 
       const firstUnanswered = data.items.findIndex((item) => !item.answer_text?.trim())
       setActiveIndex(firstUnanswered >= 0 ? firstUnanswered : 0)
@@ -315,6 +320,17 @@ export default function InterviewRoom() {
     navigate('/interview', { replace: true })
   }
 
+  async function changeFollowupResume(value) {
+    setFollowupResumeId(value)
+    if (!session || readOnly) return
+    const res = await window.api.sessions.setResume(session.id, value ? Number(value) : null)
+    if (!res.ok) {
+      setFollowupError(res.message)
+      return
+    }
+    if (res.data) setSession((prev) => ({ ...prev, config: res.data.config }))
+  }
+
   async function askFollowup() {
     if (!activeItem || readOnly) return
     if (!aiEnabled) {
@@ -332,6 +348,7 @@ export default function InterviewRoom() {
     const res = await window.api.ai.followup({
       requestId,
       provider: settings?.defaultProvider,
+      resumeId: followupResumeId ? Number(followupResumeId) : undefined,
       question: {
         title: activeItem.question?.title || '',
         content: activeItem.question?.content || '',
@@ -722,6 +739,24 @@ export default function InterviewRoom() {
                     </button>
                   )}
                 </div>
+
+                {resumes.length > 0 && (
+                  <label className="followup-resume">
+                    <span>追问背景简历</span>
+                    <select
+                      className="mini-select"
+                      value={followupResumeId}
+                      onChange={(e) => changeFollowupResume(e.target.value)}
+                    >
+                      <option value="">不使用简历</option>
+                      {resumes.map((resume) => (
+                        <option key={resume.id} value={resume.id}>
+                          {resume.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
 
                 {!aiEnabled && (
                   <p className="hint">AI 总开关已关闭，追问不可用；答题与计时不受影响。</p>

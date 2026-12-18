@@ -3,6 +3,7 @@ import { getProvider, testProviderConnection } from '../ai'
 import { cancelGeneration, startGeneration } from '../services/question-generator'
 import { cancelFollowup, startFollowup } from '../services/followup'
 import { cancelJdGeneration, pickJdFile, startJdGeneration } from '../services/jd'
+import { getResumeContextSummary } from '../services/resume'
 import { handle, handleWithEvent } from './respond'
 
 const testSchema = z.object({
@@ -15,6 +16,7 @@ const testSchema = z.object({
 const generateSchema = z.object({
   requestId: z.string().min(1).max(80),
   provider: z.enum(['deepseek', 'doubao']).optional(),
+  resumeId: z.number().int().positive().optional(),
   position: z.string().trim().min(1, '请填写目标岗位').max(60),
   stack: z.string().max(200).optional().default(''),
   types: z.array(z.enum(['technical', 'behavioral', 'general'])).min(1, '至少选择一种题型'),
@@ -37,6 +39,7 @@ const cancelSchema = z.object({ requestId: z.string().min(1).max(80) })
 const followupSchema = z.object({
   requestId: z.string().min(1).max(80),
   provider: z.enum(['deepseek', 'doubao']).optional(),
+  resumeId: z.number().int().positive().optional(),
   question: z.object({
     title: z.string().max(200).optional().default(''),
     content: z.string().trim().min(1).max(20000),
@@ -55,7 +58,7 @@ export function registerAiIpc() {
     const provider = await getProvider(input.provider)
     startGeneration({
       provider,
-      input,
+      input: { ...input, resumeSummary: getResumeContextSummary(input.resumeId) },
       emit: (payload) => {
         if (!event.sender.isDestroyed()) event.sender.send('ai:event', payload)
       }
@@ -69,7 +72,7 @@ export function registerAiIpc() {
     const provider = await getProvider(input.provider)
     startFollowup({
       provider,
-      input,
+      input: { ...input, resumeSummary: getResumeContextSummary(input.resumeId) },
       emit: (payload) => {
         if (!event.sender.isDestroyed()) event.sender.send('ai:event', payload)
       }

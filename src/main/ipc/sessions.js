@@ -6,6 +6,7 @@ import {
   getInProgressSession,
   getSession,
   listSessions,
+  setSessionResume,
   setTimerEnabled
 } from '../db/repositories/sessions'
 import { saveAnswer } from '../db/repositories/session-items'
@@ -24,6 +25,7 @@ const composeSchema = z.object({
   tag: z.string().trim().max(30).optional(),
   questionIds: z.array(z.number().int().positive()).max(50).optional(),
   provider: z.enum(['deepseek', 'doubao']).optional(),
+  resumeId: z.number().int().positive().optional(),
   position: z.string().trim().max(60).optional(),
   stack: z.string().max(200).optional().default(''),
   types: z.array(z.enum(QUESTION_TYPES)).min(1, '至少选择一种题型').max(3).optional()
@@ -61,6 +63,12 @@ export function registerSessionIpc() {
 
   handle('sessions:setTimer', idSchema.extend({ enabled: z.boolean() }), ({ id, enabled }) =>
     setTimerEnabled(id, enabled)
+  )
+
+  handle(
+    'sessions:setResume',
+    idSchema.extend({ resumeId: z.number().int().positive().nullable() }),
+    ({ id, resumeId }) => setSessionResume(id, resumeId)
   )
 
   handle('sessions:list', listSchema, (input) => {

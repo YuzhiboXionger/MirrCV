@@ -102,5 +102,36 @@ export const MIGRATIONS = [
         );
       `)
     }
+  },
+  {
+    version: 4,
+    name: 'resumes',
+    up(conn) {
+      // 简历只保存解析出的纯文本与结构化信息，不保留原始文件
+      conn.exec(`
+        CREATE TABLE resumes (
+          id         INTEGER PRIMARY KEY AUTOINCREMENT,
+          name       TEXT NOT NULL,
+          file_name  TEXT,
+          file_type  TEXT NOT NULL DEFAULT 'paste',
+          source     TEXT NOT NULL DEFAULT 'upload',
+          raw_text   TEXT NOT NULL,
+          profile    TEXT NOT NULL,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+
+        CREATE TABLE resume_matches (
+          id         INTEGER PRIMARY KEY AUTOINCREMENT,
+          resume_id  INTEGER NOT NULL REFERENCES resumes(id) ON DELETE CASCADE,
+          jd_text    TEXT NOT NULL,
+          result     TEXT NOT NULL,
+          ai_model   TEXT,
+          created_at TEXT NOT NULL
+        );
+
+        CREATE INDEX idx_resume_matches_resume ON resume_matches(resume_id);
+      `)
+    }
   }
 ]

@@ -68,8 +68,20 @@ contextBridge.exposeInMainWorld('api', {
     saveAnswer: (payload) => ipcRenderer.invoke('sessions:saveAnswer', payload),
     finish: (id) => ipcRenderer.invoke('sessions:finish', { id }),
     setTimer: (id, enabled) => ipcRenderer.invoke('sessions:setTimer', { id, enabled }),
+    setResume: (id, resumeId) => ipcRenderer.invoke('sessions:setResume', { id, resumeId }),
     list: (payload) => ipcRenderer.invoke('sessions:list', payload),
     remove: (id) => ipcRenderer.invoke('sessions:remove', { id })
+  },
+  resumes: {
+    pickFile: () => ipcRenderer.invoke('resume:pickFile'),
+    extract: (payload) => ipcRenderer.invoke('resume:extract', payload),
+    list: () => ipcRenderer.invoke('resume:list'),
+    get: (id) => ipcRenderer.invoke('resume:get', { id }),
+    create: (payload) => ipcRenderer.invoke('resume:create', payload),
+    update: (payload) => ipcRenderer.invoke('resume:update', payload),
+    remove: (id) => ipcRenderer.invoke('resume:remove', { id }),
+    listMatches: (resumeId) => ipcRenderer.invoke('resume:listMatches', { resumeId }),
+    matchJd: (payload) => ipcRenderer.invoke('resume:matchJd', payload)
   },
   review: {
     saveSelf: (payload) => ipcRenderer.invoke('review:saveSelf', payload),
